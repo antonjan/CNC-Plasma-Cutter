@@ -25,6 +25,18 @@ for f in (root/'3d_prints').glob('*.stl'):
     d.addObject('Mesh::Feature',f.stem).Mesh = Mesh.Mesh(str(f))
     save(d,parts/f.stem)
 
+# Local origin at the outer edge. The notch faces the truck centre.
+strap = Part.makeBox(80,34,3)
+strap = strap.cut(Part.makeBox(14,5,5,V(33,30,-1)))
+for hole_x in (13,67):
+    strap = strap.cut(Part.makeCylinder(4.5,5,V(hole_x,20,-1)))
+d = App.newDocument('Component')
+d.addObject('Part::Feature','Bearing_Plate').Shape = strap
+save(d,parts/'Bearing_Plate')
+strap.exportStep(str(parts/'Bearing_Plate.stp'))
+exported = Part.read(str(parts/'Bearing_Plate.stp'))
+assert exported.isValid() and abs(exported.Volume-strap.Volume)<1e-5
+
 d = App.newDocument('CNC')
 signs = (-1,1)
 def group(name):
@@ -100,7 +112,13 @@ for i in signs:
             u = x+k*27
             tube('RollerArm',(u,bridge-120,z),(u,bridge+120,z),16)
             shaft('Roller',(u,bridge+100*j,948),Z,7,11,4)
-            shaft('Axle',(u,bridge+100*j,948),Z,80,4)
+            # Simplified M8 through screw and nut, without thread detail.
+            y = bridge+100*j
+            shaft('AxleScrew',(u,y,941),Z,90,4)
+            shaft('ScrewHead',(u,y,990),Z,8,6.5)
+            vertices = [V(u,y,903.5)+R(Z,a).multVec(V(7.5,0,0)) for a in range(0,360,60)]
+            nut = Part.Face(Part.makePolygon(vertices+[vertices[0]])).extrude(Z*6.5)
+            add('AxleNut',nut.cut(Part.makeCylinder(4,8,V(u,y,902),Z)))
         shaft('TopBottomRoller',(x,bridge+80*j,z),X,7,11,4)
         shaft('Pin',(x,bridge+80*j,z),X,70,4)
     plate('CNC_SideARM_ConPlate',(x+38*i,bridge,948),R(Z,90)*R(X,90*i))
@@ -108,6 +126,14 @@ for i in signs:
     box('NutMount',(i*833,bridge,948),4,32,24)
     box("PostBase",(x,bridge+32,975),38,32,16)
     tube('BridgePost',(x,bridge+32,983),(x,bridge+32,1120))
+    # Short straps at both ends clear the cross rail and top/bottom rollers.
+    for end in signs:
+        y = bridge+100*end
+        for level, z in [('Upper',983), ('Lower',910)]:
+            placed = strap.copy()
+            placed.Placement = App.Placement(V(x+40*end,y+20*end,z),
+                                             R(Z,180 if end>0 else 0))
+            add(level+'BearingPlate',placed,'Bearing_Plate.stp, 3 mm steel')
 
 group('Bridge')
 for z in (999,1103):
@@ -142,6 +168,21 @@ for arm in d.Objects:
         for pin in d.Objects:
             if pin.Name.startswith(('Axle','Pin','Bolt')) and arm.Shape.BoundBox.intersect(pin.Shape.BoundBox):
                 arm.Shape = arm.Shape.cut(pin.Shape)
+for plate_obj in d.Objects:
+    if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead')):
+        for part in d.Objects:
+            if part.TypeId == "Part::Feature" and part.Name != plate_obj.Name and plate_obj.Shape.BoundBox.intersect(part.Shape.BoundBox):
+                assert plate_obj.Shape.common(part.Shape).Volume < 1e-6, part.Name
+# Rear-left cabinet, opening toward -X. The door fits within the 200 mm depth.
+group('MetalCabinet')
+envelope = Part.makeBox(200,400,400,V(-1006,600,350))
+for obj in d.Objects:
+    if obj.TypeId == 'Part::Feature' and envelope.BoundBox.intersect(obj.Shape.BoundBox):
+        assert envelope.common(obj.Shape).Volume < 1e-6, obj.Name
+body = Part.makeBox(198,400,400,V(-1004,600,350))
+cavity = Part.makeBox(197,396,396,V(-1005,602,352))
+add('CabinetBody',body.cut(cavity),'2 mm sheet metal')
+box('CabinetDoor',(-1005,800,550),2,398,398)
 d.recompute()
 shapes = [o.Shape for o in d.Objects if o.TypeId=='Part::Feature']
 assert all(s.isValid() and len(s.Solids)==1 for s in shapes)

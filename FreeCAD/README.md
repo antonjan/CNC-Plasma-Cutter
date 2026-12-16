@@ -19,6 +19,24 @@ without the FreeCAD groups.
   The weldment detail puts the frame top 100 mm below the leg tops.
   The overall layout follows `PDF's and Dimensions/CNC_Full_Assembly.pdf`.
 
+## Rear-left cabinet
+
+The cabinet sits against the outside of the left rear leg, flush with the
+rear edge (+Y). Its 400 mm wide × 400 mm high face opens toward the left
+(−X). Overall depth is 200 mm including the door. The layout assumes 2 mm
+sheet metal and 350 mm floor clearance. Hinges, latch and mounting hardware
+are omitted.
+
+## Gantry bearing plates
+
+Both long-rail trucks use the same [steel plate](Parts/Bearing_Plate.stp).
+Fit one above and one below each end, eight total. Each 80 × 34 × 3 mm
+plate spans both square tubes for welding. The 14 × 4 mm roller notch
+faces the truck centre. The two Ø9 mm holes are 54 mm apart, 13 mm from
+the sides and 20 mm from the unnotched edge. M8 × 90 screws and nuts are
+simplified. Confirm bearing spacers, screw grip length, weld details and
+full travel before fabrication.
+
 ## Assumptions to check
 
 The model is static. The table has a 1612 × 2000 mm footprint. Y runs along
