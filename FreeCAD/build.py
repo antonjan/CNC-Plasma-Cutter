@@ -41,6 +41,20 @@ bearing_plate.exportStep(str(parts/'Bearing_Plate.stp'))
 exported = Part.read(str(parts/'Bearing_Plate.stp'))
 assert exported.isValid() and abs(exported.Volume-bearing_plate.Volume)<1e-5
 
+# Local X runs down the side face after rotation about Y.
+side_plate = Part.makeBox(70,240,thickness)
+for y in (20,220):
+    side_plate = side_plate.cut(Part.makeBox(12,26,5,V(29,y-13,-1)))
+for x in (8,62):
+    for y in (40,200):
+        side_plate = side_plate.cut(Part.makeCylinder(4.5,5,V(x,y,-1)))
+d = App.newDocument('Component')
+d.addObject('Part::Feature','Side_Bearing_Plate').Shape = side_plate
+save(d,parts/'Side_Bearing_Plate')
+side_plate.exportStep(str(parts/'Side_Bearing_Plate.stp'))
+exported = Part.read(str(parts/'Side_Bearing_Plate.stp'))
+assert exported.isValid() and abs(exported.Volume-side_plate.Volume)<1e-5
+
 d = App.newDocument('CNC')
 signs = (-1,1)
 def group(name):
@@ -124,48 +138,50 @@ for i in signs:
             nut = Part.Face(Part.makePolygon(vertices+[vertices[0]])).extrude(Z*6.5)
             add('AxleNut',nut.cut(Part.makeCylinder(4,8,V(u,y,902),Z)))
         shaft('TopBottomRoller',(x,bridge+80*j,z),X,7,11,4)
-        shaft('Pin',(x,bridge+80*j,z),X,70,4)
-    plate('CNC_SideARM_ConPlate',(x+38*i,bridge,948),R(Z,90)*R(X,90*i))
+        shaft('Pin',(x,bridge+80*j,z),X,76,4)
+    for face, offset in [('Left',-38), ('Right',35)]:
+        placed = side_plate.copy()
+        placed.Placement = App.Placement(V(x+offset,bridge-120,983),R(Y,90))
+        add(face+'SideBearingPlate',placed,'Side_Bearing_Plate.stp, 3 mm steel')
     shaft('DriveNut',(screw,bridge,948),Y,32,8,4)
-    box('NutMount',(i*833,bridge,948),4,32,24)
-    box("PostBase",(x,bridge+32,975),38,32,16)
-    tube('BridgePost',(x,bridge+32,983+thickness),(x,bridge+32,1120+thickness))
+    box('NutMount',(i*831.6051,bridge,948),7.2102,32,24)
     for level, z in [('Upper',983), ('Lower',913-thickness)]:
         placed = bearing_plate.copy()
         placed.translate(V(x-40,bridge-120,z))
         add(level+'BearingPlate',placed,'Bearing_Plate.stp, 3 mm steel')
 
 group('Bridge')
-for z in (999,1103):
-    tube('CrossRail',(-825,bridge,z),(825,bridge,z))
-lead = 1103+53.2102
-shaft('LeadScrew',(0,bridge,lead),X,1650,4)
-plate('Motor_Plate',(828,bridge,lead),R(Z,-90)*R(Y,180))
-box('Motor',(866,bridge,lead),76,56,56)
-shaft('Coupler',(805,bridge,lead),X,30,10,4)
-plate('BB_Metal_Holder',(-828,bridge,1103),R(Z,-90)*R(Y,180))
-plate('BB_Plastic_Holder',(-828,bridge,lead),R(Z,90))
-shaft('Bearing',(-834.5,bridge,lead),X,7,11,4)
+# 32 mm cross rails seat against the outside faces of the two plates.
+centre = 948
+pitch = 35 + thickness + 16
+upper = centre + pitch
+for z in (centre-pitch,upper):
+    half_span = 833 if z == upper else 825
+    tube('CrossRail',(-half_span,bridge,z),(half_span,bridge,z))
+lead = upper+53.2102
+shaft('LeadScrew',(0,bridge,lead),X,1666,4)
+plate('Motor_Plate',(836,bridge,lead),R(Z,-90)*R(Y,180))
+box('Motor',(874,bridge,lead),76,56,56)
+shaft('Coupler',(813,bridge,lead),X,30,10,4)
+plate('BB_Metal_Holder',(-836,bridge,upper),R(Z,-90)*R(Y,180))
+plate('BB_Plastic_Holder',(-836,bridge,lead),R(Z,90))
+shaft('Bearing',(-842.5,bridge,lead),X,7,11,4)
 
 group('Carriage')
 cx = -110
-plate('CNC_Cutter_Plate',(cx,bridge-38,1051))
+plate('CNC_Cutter_Plate',(cx,bridge-38,centre))
 for j in signs:
-    z = 1051+81*j
+    z = centre+(pitch+27)*j
     for k in signs:
         y = bridge+k*27
         tube('CarriageArm',(cx-120,y,z),(cx+120,y,z),16)
-        shaft('Roller',(cx+70*k,bridge,z),Y,7,13,4)
+        shaft('Roller',(cx+70*k,bridge,z),Y,7,11,4)
         shaft('Bolt',(cx+70*k,bridge,z),Y,90,4)
-        shaft('SideRoller',(cx+100*j,y,1051+52*j),Z,7,11,4)
-        shaft('Axle',(cx+100*j,y,1051+52*j),Z,60,4)
-plate('Rotor_Arm_Connector_Plate',(cx,bridge,1140),R(X,90))
+        shaft('SideRoller',(cx+100*j,y,centre+pitch*j),Z,7,11,4)
+        shaft('Axle',(cx+100*j,y,centre+pitch*j),Z,60,4)
+plate('Rotor_Arm_Connector_Plate',(cx,bridge,upper+35),R(X,90))
 shaft('DriveNut',(cx,bridge,lead),X,40,8,4)
-box('NutSupport',(cx,bridge,1145.1),40,20,4.2)
-# The lower cross rail now seats on the upper plates.
-for component in d.Bridge.Group + d.Carriage.Group:
-    component.Placement = App.Placement(Z*thickness,R()).multiply(component.Placement)
-
+box('NutSupport',(cx,bridge,upper+41.6051),40,20,7.2102)
 # Drill the reconstructed hollow arms at the axle centrelines.
 for arm in d.Objects:
     if arm.Name.startswith(('RollerArm','CarriageArm')):

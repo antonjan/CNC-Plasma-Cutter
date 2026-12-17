@@ -34,7 +34,20 @@ Each truck has one continuous upper and one lower plate, four in total.
 Each 240 × 80 × 3 mm plate covers both square tubes along their full length.
 Two 26 × 12 mm openings clear the rollers. The four Ø9 mm holes align with
 the M8 × 90 screws, 20 mm from each end and 13 mm from each long edge.
-The bridge and carriage sit 3 mm higher to accommodate the upper plates.
+
+Each truck also has two [side plates](Parts/Side_Bearing_Plate.stp), four
+in total. Each 240 × 70 × 3 mm plate has two 26 × 12 mm windows centred
+20 mm from either end at mid-height. Four Ø9 mm holes on 160 × 54 mm
+centres align with the roller pin positions. The side plates replace the
+old outer connector. The nut mount reaches the new outer face.
+
+The 32 mm cross rails seat directly above and below the trucks at heights
+of 1002 and 894 mm on centre. The posts have been removed. The upper tube
+and screw span 1666 mm to clear the plates at the end mounts. The lower
+tube spans 1650 mm. The carriage uses Ø22 mm running rollers in place of
+Ø26 mm to retain the cutter plate hole spacing with the new 108 mm rail
+spacing. The drive nut support is longer to match.
+
 Check spacers, screw grip length, weld details and full travel before fabrication.
 
 ![Plate dimensions and tube positions](Bearing_Plate.svg)
