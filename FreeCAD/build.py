@@ -275,6 +275,36 @@ shaft('Coupler',(810,bridge,lead),X,30,10,4)
 plate('BB_Plastic_Holder',(-833,bridge,lead),R(Z,90))
 shaft('Bearing',(-839.5,bridge,lead),X,7,11,4)
 
+# Axles use a smooth bearing seat with M8 threaded ends.
+def threaded_section(length,step):
+    blank = Part.makeCylinder(4,length)
+    blank.rotate(V(),Z,75)
+    path = Part.makeHelix(step,length+2*step,3.32)
+    points = [V(r,0,z*step) for r,z in [(4.1,-.416),(3.32,-.028),(3.32,.028),(4.1,.416),(4.1,-.416)]]
+    tool = path.makePipeShell([Part.makePolygon(points)],True,True)
+    tool.translate(-Z*step)
+    result = blank.toNurbs().cut(tool,0.0001)
+    assert len(result.Solids)==1 and result.isValid() and 43 < result.Volume/length < 46
+    return result
+
+end_thread = threaded_section(12.5,1.25)
+def stud(length):
+    middle = Part.makeCylinder(4,length-25,Z*12.5)
+    result = middle.fuse(end_thread).fuse(end_thread.translated(Z*(length-12.5)))
+    assert len(result.Solids)==1 and result.isValid()
+    return result
+
+studs = {length:stud(length) for length in (100,65)}
+def axle(origin,axis,length):
+    rod = studs[length].copy()
+    rod.Placement = App.Placement(origin,R(Z,axis))
+    add('CarriageStud',rod,'M8 x %d, 1.25 mm pitch at both ends'%length)
+
+def axle_nut(p,axis):
+    corners = [p+R(axis,a).multVec(X*7.50555) for a in range(0,360,60)]
+    nut = Part.Face(Part.makePolygon(corners+[corners[0]])).extrude(axis*6.5)
+    add('CarriageNut',nut.cut(Part.makeCylinder(4.1,8,p-axis,axis)))
+
 group('Carriage')
 cx = -110
 plate('CNC_Cutter_Plate',(cx,bridge-38,centre))
@@ -283,19 +313,114 @@ for j in signs:
     for k in signs:
         y = bridge+k*27
         tube('CarriageArm',(cx-120,y,z),(cx+120,y,z),16)
-        shaft('Roller',(cx+70*k,bridge,z),Y,7,11,4)
-        shaft('Bolt',(cx+70*k,bridge,z),Y,90,4)
-        shaft('SideRoller',(cx+100*j,y,centre+pitch*j),Z,7,11,4)
-        shaft('Axle',(cx+100*j,y,centre+pitch*j),Z,60,4)
+        arm = assembly.Group[-1]
+        for x in (cx-70,cx+70):
+            arm.Shape = arm.Shape.cut(Part.makeCylinder(4.25,18,V(x,y-9,z),Y))
+        arm.Shape = arm.Shape.cut(Part.makeCylinder(4.25,18,V(cx+100*j,y,z-9)))
+        # Two front-to-back axles on each rail.
+        p = V(cx+70*k,bridge,z)
+        shaft('CarriageRoller',p,Y,7,11,4)
+        axle(p-Y*55,Y,100)
+        for side in signs:
+            shaft('InnerRaceSpacer',p+Y*side*11.25,Y,15.5,5.5,4.1)
+        shaft('ZBackSpacer',p-Y*38.5,Y,1,7,4.2)
+        for offset in (-44.8,35.8):
+            shaft('CarriageWasher',p+Y*offset,Y,1.6,8,4.2)
+        axle_nut(p-Y*52.1,Y)
+        axle_nut(p+Y*36.6,Y)
+        # Side rollers are staggered between the upper and lower rails.
+        p = V(cx+100*j,y,z)
+        inward = -Z*j
+        axle(p-inward*20,inward,65)
+        shaft('CarriageSideRoller',p+inward*27,Z,7,11,4)
+        shaft('InnerRaceSpacer',p+inward*15.75,Z,15.5,5.5,4.1)
+        for offset in (-8.8,31.3):
+            shaft('CarriageWasher',p+inward*offset,Z,1.6,8,4.2)
+        axle_nut(p-inward*16.1,inward)
+        axle_nut(p+inward*32.1,inward)
 plate('Rotor_Arm_Connector_Plate',(cx,bridge,upper+35),R(X,90))
 shaft('DriveNut',(cx,bridge,lead),X,40,8,4)
 box('NutSupport',(cx,bridge,upper+41.6051),40,20,7.2102)
-# Drill the reconstructed hollow arms at the axle centrelines.
-for arm in d.Objects:
-    if arm.Name.startswith('CarriageArm'):
-        for pin in d.Objects:
-            if pin.Name.startswith(('Axle','Pin','Bolt')) and arm.Shape.BoundBox.intersect(pin.Shape.BoundBox):
-                arm.Shape = arm.Shape.cut(pin.Shape)
+
+# Photo-based Z stage. The back plate shares the four front carriage studs.
+group('ZFixed')
+guide_offset = 90
+guide_radius = 5
+guide_length = 340
+guide_bottom = 820
+stage_y = bridge-74
+slide_height = 948
+back = Part.makeBox(240,5,500,V(cx-120,bridge-44,800))
+for i in signs:
+    for j in signs:
+        back = back.cut(Part.makeCylinder(4.5,7,V(cx+70*i,bridge-45,centre+81*j),Y))
+add('ZBackPlate',back)
+for i in signs:
+    x = cx+i*guide_offset
+    shaft('ZGuideRod',(x,stage_y,guide_bottom+guide_length/2),Z,guide_length,guide_radius)
+    for z in (guide_bottom+10,guide_bottom+guide_length-10):
+        support = Part.makeBox(32,42,20,V(x-16,stage_y-12,z-10))
+        add('ZGuideSupport',support.cut(Part.makeCylinder(guide_radius,22,V(x,stage_y,z-11))))
+# A repeating 30 mm section avoids long helical sweep failures in OCCT.
+section = threaded_section(30,2)
+screw = section.fuse([section.translated(Z*30*i) for i in range(1,12)],.0001)
+add('ZLeadScrew',screw.translated(V(cx,stage_y,830)),'Provisional Ø8, 2 mm pitch, 360 mm long')
+for z in (840,1150):
+    block = Part.makeBox(42,44,12,V(cx-21,stage_y-14,z-6))
+    add('ZScrewSupport',block.cut(Part.makeCylinder(11,14,V(cx,stage_y,z-7))))
+    shaft('ZSupportBearing',(cx,stage_y,z),Z,12,11,4.1)
+shaft('ZCoupling',(cx,stage_y,1190),Z,24,10,4.1)
+shaft('ZMotorShaft',(cx,stage_y,1205),Z,30,2.5)
+mount = Part.makeBox(52,56,4,V(cx-26,stage_y-26,1216))
+add('ZMotorBracket',mount.cut(Part.makeCylinder(12,6,V(cx,stage_y,1215))))
+for i in signs:
+    box('ZMotorFlange',(cx+i*24,stage_y+6,1245),4,48,50)
+box('ZStepper',(cx,stage_y,1244),42,42,48)
+
+group('ZMoving')
+face_y = stage_y-16
+front = Part.makeBox(220,5,160,V(cx-110,face_y-5,slide_height-80))
+for side in signs:
+    x = cx+side*guide_offset
+    for row in signs:
+        z = slide_height+row*50
+        block = Part.makeBox(34,32,36,V(x-17,face_y,z-18))
+        block = block.cut(Part.makeCylinder(9.5,38,V(x,stage_y,z-19)))
+        shaft('ZLinearBearing',(x,stage_y,z),Z,36,9.5,guide_radius)
+        for dx in (-12,12):
+            for dz in (-11,11):
+                p = V(x+dx,face_y-5,z+dz)
+                hole = Part.makeCylinder(2.1,14,p-Y,Y)
+                front = front.cut(hole)
+                block = block.cut(hole)
+                shaft('ZBlockScrew',p+Y*6,Y,12,2)
+                shaft('ZSocketHead',p-Y*2,Y,4,3.5)
+        add('ZSliderBlock',block)
+nut = Part.makeBox(32,32,26,V(cx-16,face_y,slide_height-13))
+for x in (cx-10,cx+10):
+    for z in (slide_height-8,slide_height+8):
+        p = V(x,face_y-5,z)
+        drill = Part.makeCylinder(2.1,14,p-Y,Y)
+        front = front.cut(drill)
+        nut = nut.cut(drill)
+        shaft('ZNutScrew',p+Y*6,Y,12,2)
+        shaft('ZSocketHead',p-Y*2,Y,4,3.5)
+add('ZTorchPlate',front)
+add('ZTravelNut',nut.cut(Part.makeCylinder(4.1,28,V(cx,stage_y,slide_height-14))))
+
+# Export independently inspectable subassemblies with the machine placements.
+def save_detail(name,groups):
+    doc = App.newDocument(name)
+    for source in groups:
+        folder = doc.addObject('App::DocumentObjectGroup',source.Name)
+        for obj in source.Group:
+            copy = doc.addObject('Part::Feature',obj.Name)
+            copy.Shape = obj.Shape
+            folder.addObject(copy)
+    save(doc,parts/name)
+
+save_detail('Carriage_Bearings',[d.Carriage])
+save_detail('Z_Torch_Slide',[d.ZFixed,d.ZMoving])
 for plate_obj in d.Objects:
     if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead','Horizontal','SideBacking','RailBolt','RailNut','RailWasher','RailSleeve','Stepper_Side','Bearing_Support','CrossRail')):
         for part in d.Objects:

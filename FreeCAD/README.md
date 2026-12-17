@@ -7,6 +7,37 @@ without the FreeCAD groups.
 
 ![Machine preview](Preview.png)
 
+## X carriage and Z torch slide
+
+Open [Carriage_Bearings.FCStd](Parts/Carriage_Bearings.FCStd) to inspect
+the X carriage from the rear. In the full machine, hide **ZFixed** and
+**ZMoving** to see the **Carriage** group. Hide **CNC_Cutter_Plate** to
+expose the four 240 × 16 × 16 mm square tubes. The assembly has four
+horizontal and four vertical rollers, M8 studs with threaded ends, washers,
+hex nuts and bearing spacers. The four horizontal studs also secure the
+Z back plate. The separate carriage file retains the 5 mm space for it.
+
+Open [Z_Torch_Slide.FCStd](Parts/Z_Torch_Slide.FCStd) to inspect the
+photo-based layout. Hide **ZTorchPlate** for a view of the four linear
+bearing blocks and central drive nut. The two groups separate stationary
+parts from the parts that move together. The model has no motion constraints.
+
+| Component | Provisional dimensions in mm |
+| --- | --- |
+| Fixed back plate | 240 × 500 × 5 |
+| Moving torch plate | 220 × 160 × 5 |
+| Two guide rods | Ø10 × 340 on 180 centres |
+| Four linear bearings | Ø10 bore, Ø19 outside, 36 long |
+| Z screw | Ø8 × 360, single start, 2 pitch |
+| Stepper envelope | 42 × 42 × 48 |
+
+The screw thread is illustrative. Nut bores are simplified. The motion
+check sampled eight plate centre heights from 920 to 1060 mm in 20 mm
+increments. Verify actual dimensions, thread fit, motor and support
+fastenings, torch clamp, end stops and full travel before fabrication.
+The preview simplifies thread detail and hides the front plate and screws
+in the Z detail.
+
 ## What comes from the design
 
 - Six unique STEP parts were imported as solids. The three files under
@@ -126,9 +157,8 @@ The model is static. The table has a 1612 × 2000 mm footprint. Y runs along
 the 2 m rails. The bridge and carriage positions are illustrative. Verify
 brace cuts, 2 mm tube walls, rail spacing, mounting offsets, bearing sizes,
 motor envelopes and the reconstructed brackets against the original assembly.
-Lead screws are smooth cylinders. Fasteners are simplified or omitted.
-The drawing ends at the cutter plate. No torch, powered Z slide, cutting bed,
-wiring or controller is modelled.
+The X and Y lead screws are smooth cylinders. Some fasteners are simplified
+or omitted. The torch, clamp, cutting bed, wiring and controller are omitted.
 
 Use this for layout review. Check dimensions, connections and full travel
 before making parts. A STEP export of the complete SOLIDWORKS assembly
