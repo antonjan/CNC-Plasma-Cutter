@@ -7,6 +7,31 @@ without the FreeCAD groups.
 
 ![Machine preview](Preview.png)
 
+## Rear-right plasma cutter shelf
+
+The [mount assembly](Parts/Plasma_Mount.FCStd) sits outside the rear
+frame on the machine’s right. It appears on the left in the rear view.
+Hide **CUT40CT** to inspect **PlasmaMount**. The controls face the rear
+and the shelf surface is 350 mm above the floor.
+
+| Part | Quantity | Provisional dimensions in mm |
+| --- | ---: | --- |
+| [Steel base plate](Parts/Plasma_Base_Plate.stp) | 1 | 360 wide × 520 deep × 4 |
+| Uprights | 2 | 32 × 32 × 2 square tube, 702 long |
+| Arms | 2 | 32 × 32 × 2 square tube, 520 long |
+| Triangular gussets | 2 | 420 horizontal × 170 vertical × 6 |
+
+The [editable plate](Parts/Plasma_Base_Plate.FCStd) has four 10 × 50 mm
+rounded strap slots. Their centres are 58 mm from the sides and 100 mm
+from the ends. The shelf extends 552 mm beyond the rear frame. The
+uprights contact the rear frame and brace. Welds and restraints are omitted.
+
+The MAC AFRIC CUT 40CT is a photo-based fit model. The assumed case is
+200 mm wide × 420 mm deep × 280 mm high, before feet, controls and handle.
+Confirm the case, feet, weight, hose and cable space, cooling clearances,
+retention and support strength before fabrication. The slots are for
+restraints and do not represent a factory mounting pattern.
+
 ## X carriage and Z torch slide
 
 Open [Carriage_Bearings.FCStd](Parts/Carriage_Bearings.FCStd) to inspect
@@ -24,23 +49,24 @@ parts from the parts that move together. The model has no motion constraints.
 
 | Component | Dimensions in mm |
 | --- | --- |
-| Fixed back plate | 260 wide × 700 high × 5 thick |
+| Fixed back plate | 260 wide × 600 high × 5 thick |
 | Moving torch plate | 230 wide × 240 high × 5 thick |
-| Two guide rods | Ø8 × 700 on 180 centres |
+| Two guide rods | Ø8 × 400 on 180 centres |
 | Four fixed guide supports | 40 wide × 35 high × 42 deep |
 | Four linear bearings | Ø8 bore, Ø19 outside, 36 long |
-| Z screw | Ø8 × 700, single start, 2 pitch |
+| Z screw | Ø8 × 400, single start, 2 pitch |
 | Stepper envelope | 42 × 42 × 48 |
 
-The layout assumes the rods project 40 mm below the back plate, with the
-upper ends 40 mm below its top edge. The screw follows the same span.
-The motor bracket extends above the plate. Plate thickness, guide
-spacing, support depth, bearing outside dimensions, screw pitch and motor
-size remain provisional.
+The rods and screw retain the assumed 40 mm projection below the back
+plate. Their upper ends sit 160 mm below the top edge. The motor bracket
+fits entirely on the back plate. Plate thickness, guide spacing, support
+depth, bearing outside dimensions, screw pitch and motor size remain
+provisional.
 
-The screw thread is illustrative. Nut bores are simplified. The motion
-check sampled 19 plate centre heights from 920 to 1280 mm in 20 mm
-increments. Verify actual dimensions, thread fit, motor and support
+The screw thread is illustrative. Nut bores are simplified. The clearance
+check covers a 140 mm range of motion with the moving plate centre 910 to
+1050 mm above the floor. This is a checked range, not the maximum stroke.
+Verify actual dimensions, thread fit, motor and support
 fastenings, torch clamp, end stops and full travel before fabrication.
 The preview simplifies thread detail and hides the front plate and screws
 in the Z detail.
@@ -135,26 +161,16 @@ Both 32 mm square cross rails are 1656 mm long. Their centres are 1002 and
 894 mm above the floor. The ends clear the outer plates by 2 mm. The lead
 screw spans 1660 mm. The carriage uses Ø22 mm rollers at 108 mm rail spacing.
 
-Each end uses two M8 × 65 hex bolts through the rail, horizontal plate and
-16 mm truck tubes. The two fixed Ø9 mm holes in each plate lie 120 mm from
-either end, 9 mm from each long edge. Corresponding holes in each rail are
-11 and 65 mm from each end, centred across the 32 mm face.
+The upper rail is welded to the upper horizontal plate on each truck.
+The lower rail is welded to the underside of each lower plate. Each rail
+is centred along the 240 mm plate length, with a 32 × 72 mm contact area.
+There are no rail bolts or rail fixing holes in the plates, arms or rails.
+The model keeps the components separate for inspection and omits weld beads.
 
-| Part | Dimensions in mm | Total |
-| --- | --- | ---: |
-| Hex bolt | M8 × 65 | 8 |
-| Hex nut | M8 | 8 |
-| Washer | Ø16 × Ø8.4 × 1.6 | 16 |
-| Rail sleeve | Ø12 × Ø9 × 28 | 8 |
-| Truck sleeve | Ø12 × Ø9 × 12 | 8 |
-
-Bolt heads face outwards, with nuts inside the trucks. Fit sleeves before
-closing the tubes. Check actual internal dimensions, seam clearance, nut
-access and joint strength. The model assumes 2 mm tube walls. The new
-hardware clears the carriage for centre positions from −620 to +620 mm.
-This is a clearance check, not a specified travel limit.
-
-Check spacers, screw grip length, weld details and full travel before fabrication.
+The bearing axles still pass through the original adjustment slots in the
+plates and 16 mm roller arms. Confirm that the slotted tube walls can carry
+the bearing loads. Check weld details, rail parallelism and carriage travel
+after welding.
 
 ![Plate dimensions and tube positions](Bearing_Plate.svg)
 

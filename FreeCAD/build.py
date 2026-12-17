@@ -41,9 +41,6 @@ for y in (40,200):
 for y in (20,220):
     for x in (9,63):
         bearing_plate = bearing_plate.cut(slot(x,y,5).translated(V(0,0,-1)))
-# Two fixed rail attachment holes between the adjustable bearing slots.
-for x in (9,63):
-    bearing_plate = bearing_plate.cut(Part.makeCylinder(4.5,5,V(x,120,-1)))
 d = App.newDocument('Component')
 d.addObject('Part::Feature','Bearing_Plate').Shape = bearing_plate
 save(d,parts/'Bearing_Plate')
@@ -220,8 +217,6 @@ for i in signs:
             arm.Shape = arm.Shape.cut(horizontal)
             if arm.Name.startswith('RollerArm'):
                 arm.Shape = arm.Shape.cut(slot(c.x,bridge+100*end,100).translated(Z*898))
-        if arm.Name.startswith('RollerArm'):
-            arm.Shape = arm.Shape.cut(Part.makeCylinder(4.5,20,V(c.x,bridge,c.z-10)))
     for face, offset in [('Left',-43), ('Right',40)]:
         if offset*i > 0:
             name, mount = mounts[i]
@@ -242,32 +237,16 @@ group('Bridge')
 centre = 948
 pitch = 35 + thickness + 16
 upper = centre + pitch
-def rail_joint(x,level):
-    # Work inward from the exposed rail face through 32 + 3 + 16 mm.
-    axis = -level*Z
-    face = V(x,bridge,centre+level*(pitch+16))
-    def hexagon(offset,length):
-        p = face + axis*offset
-        vertices = [p+R(Z,a).multVec(Y*7.50555) for a in range(0,360,60)]
-        return Part.Face(Part.makePolygon(vertices+[vertices[0]])).extrude(axis*length)
-    shank = Part.makeCylinder(4,65,face-axis*1.6,axis)
-    add('RailBolt',shank.fuse(hexagon(-6.9,5.3)),'M8 x 65 hex bolt, simplified thread')
-    nut = hexagon(52.6,6.5).cut(Part.makeCylinder(4.1,8,face+axis*52,axis))
-    add('RailNut',nut,'M8 nut')
-    for offset in (-0.8,51.8):
-        shaft('RailWasher',face+axis*offset,axis,1.6,8,4.2)
-    for offset,length in [(16,28),(43,12)]:
-        shaft('RailSleeve',face+axis*offset,axis,length,6,4.5)
-
 for level in signs:
     z = centre+level*pitch
     tube('CrossRail',(-828,bridge,z),(828,bridge,z))
     rail = assembly.Group[-1]
-    for end in signs:
-        for offset in signs:
-            x = end*790+offset*27
-            rail.Shape = rail.Shape.cut(Part.makeCylinder(4.5,34,V(x,bridge,z-17)))
-            rail_joint(x,level)
+    rail.Source = 'Welded to both horizontal bearing plates, weld beads omitted'
+    prefix = 'UpperBearingPlate' if level > 0 else 'LowerBearingPlate'
+    for truck in (d.LeftTruck,d.RightTruck):
+        seat, = [part for part in truck.Group if part.Name.startswith(prefix)]
+        assert rail.Shape.distToShape(seat.Shape)[0] < 1e-6
+
 lead = upper+53.2102
 shaft('LeadScrew',(0,bridge,lead),X,1660,4)
 box('Motor',(871,bridge,lead),76,56,56)
@@ -346,9 +325,9 @@ box('NutSupport',(cx,bridge,upper+41.6051),40,20,7.2102)
 group('ZFixed')
 guide_offset = 90
 guide_radius = 4
-guide_length = 700
+guide_length = 400
 back_bottom = 800
-back_height = 700
+back_height = 600
 back_top = back_bottom + back_height
 guide_bottom = back_bottom - 40
 support_bottom = max(back_bottom,guide_bottom)
@@ -369,14 +348,14 @@ for i in signs:
                                V(x-mount_width/2,stage_y-12,base))
         bore = Part.makeCylinder(guide_radius,mount_height+2,V(x,stage_y,base-1))
         add('ZGuideSupport',support.cut(bore))
-# The screw follows the rod span. Each segment contains 14 complete turns.
-screw_length = 700
+# The screw follows the rod span. Each segment contains 10 complete turns.
+screw_length = 400
 screw_bottom = guide_bottom
 screw_top = screw_bottom+screw_length
-section = threaded_section(28,2)
-screw = section.fuse([section.translated(Z*28*i) for i in range(1,screw_length//28)],.0001)
+section = threaded_section(20,2)
+screw = section.fuse([section.translated(Z*20*i) for i in range(1,screw_length//20)],.0001)
 assert abs(screw.optimalBoundingBox().ZLength-screw_length)<.001
-add('ZLeadScrew',screw.translated(V(cx,stage_y,screw_bottom)),'Ø8, 2 mm pitch, 700 mm long')
+add('ZLeadScrew',screw.translated(V(cx,stage_y,screw_bottom)),'Ø8, 2 mm pitch, 400 mm long')
 for z in (support_bottom+20,support_top-20):
     block = Part.makeBox(42,44,12,V(cx-21,stage_y-14,z-6))
     add('ZScrewSupport',block.cut(Part.makeCylinder(11,14,V(cx,stage_y,z-7))))
@@ -439,7 +418,7 @@ def save_detail(name,groups):
 save_detail('Carriage_Bearings',[d.Carriage])
 save_detail('Z_Torch_Slide',[d.ZFixed,d.ZMoving])
 for plate_obj in d.Objects:
-    if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead','Horizontal','SideBacking','RailBolt','RailNut','RailWasher','RailSleeve','Stepper_Side','Bearing_Support','CrossRail')):
+    if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead','Horizontal','SideBacking','Stepper_Side','Bearing_Support','CrossRail')):
         for part in d.Objects:
             if part.TypeId == "Part::Feature" and part.Name != plate_obj.Name and plate_obj.Shape.BoundBox.intersect(part.Shape.BoundBox):
                 assert plate_obj.Shape.common(part.Shape).Volume < 1e-6, (plate_obj.Name,part.Name)
@@ -480,6 +459,66 @@ for obj in assembly.Group:
     for other in d.Objects:
         if other.TypeId == 'Part::Feature' and obj.Name != other.Name and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
             assert obj.Shape.common(other.Shape).Volume < 1e-6, (obj.Name,other.Name)
+# Rear-right plasma shelf. +Y is the rear, with controls facing the operator.
+group('PlasmaMount')
+deck_width,deck_depth,deck_thickness = 360,520,4
+deck_x,deck_y,deck_z = 806-deck_width/2,1032,350
+deck = Part.makeBox(deck_width,deck_depth,deck_thickness)
+for side in signs:
+    x = deck_width/2 + side*(deck_width/2-58)
+    for y in (100,deck_depth-100):
+        slot_tool = Part.makeBox(10,40,deck_thickness+2,V(x-5,y-20,-1))
+        for end in signs:
+            slot_tool = slot_tool.fuse(Part.makeCylinder(5,deck_thickness+2,V(x,y+end*20,-1)))
+        deck = deck.cut(slot_tool.removeSplitter())
+deck.exportStep(str(parts/'Plasma_Base_Plate.stp'))
+plate_check = Part.read(str(parts/'Plasma_Base_Plate.stp'))
+assert plate_check.isValid() and abs(plate_check.Volume-deck.Volume)<1e-4
+part_doc = App.newDocument('PlasmaBase')
+part_doc.addObject('Part::Feature','Plasma_Base_Plate').Shape = deck
+save(part_doc,parts/'Plasma_Base_Plate')
+add('PlasmaBasePlate',deck.translated(V(deck_x-deck_width/2,deck_y,deck_z-deck_thickness)),
+    'Plasma_Base_Plate.stp')
+for side in signs:
+    x = deck_x + side*(deck_width/2-16)
+    tube('ShelfUpright',(x,1016,130),(x,1016,832))
+    tube('ShelfArm',(x,deck_y,deck_z-deck_thickness-16),
+         (x,deck_y+deck_depth,deck_z-deck_thickness-16))
+    corner = V(x-3,deck_y,deck_z-deck_thickness-32)
+    outline = [corner,corner+Y*(deck_depth-100),corner-Z*170,corner]
+    add('ShelfGusset',Part.Face(Part.makePolygon(outline)).extrude(X*6),'6 mm steel')
+
+# Photo-based fit model only. Dimensions exclude leads, fittings and handle.
+group('CUT40CT')
+case_w,case_d,case_h = 200,420,280
+front_y = deck_y+deck_depth-30
+rear_y = front_y-case_d
+base_z = deck_z+12
+mid_y = (front_y+rear_y)/2
+case = Part.makeBox(case_w,case_d-12,case_h,V(deck_x-case_w/2,rear_y,base_z))
+case = case.makeFillet(8,[e for e in case.Edges if e.Length==case_d-12])
+add('CutterCase',case,'MAC AFRIC CUT 40CT, illustrative enclosure')
+panel = Part.makeBox(case_w,12,case_h,V(deck_x-case_w/2,front_y-12,base_z))
+add('CutterPanel',panel.makeFillet(8,[e for e in panel.Edges if e.Length==12]))
+for side in signs:
+    for y in (rear_y+25,front_y-25):
+        box('CutterFoot',(deck_x+side*(case_w/2-25),y,deck_z+6),32,38,12)
+    shaft('CutterDial',(deck_x+side*46,front_y+9,base_z+203),Y,18,17)
+    shaft('CutterIndicator',(deck_x+side*13,front_y+2,base_z+243),Y,4,5)
+    shaft('CutterSocket',(deck_x+side*56,front_y+14,base_z+28),Y,28,18)
+    for row in range(8):
+        box('CutterGrille',(deck_x+side*44,front_y+2,base_z+67+10*row),68,4,4)
+    for row in range(12):
+        box('CutterLouvre',(deck_x+side*(case_w/2+1),front_y-120,base_z+55+10*row),2,90,4)
+    box('CutterHandleEnd',(deck_x,mid_y+side*68,base_z+case_h+17),26,16,34)
+box('CutterHandle',(deck_x,mid_y,base_z+case_h+42),26,152,16)
+shaft('CutterTriggerSocket',(deck_x,front_y+5,base_z+28),Y,10,10,7)
+for obj in d.PlasmaMount.Group+d.CUT40CT.Group:
+    for other in d.Objects:
+        if other.TypeId=='Part::Feature' and other!=obj and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
+            assert obj.Shape.common(other.Shape).Volume < 1e-5, (obj.Name,other.Name)
+save_detail('Plasma_Mount',[d.PlasmaMount,d.CUT40CT])
+
 # Measured link envelope is 60 mm wide by 60 mm long. The overlapping
 # ends make the assumed pivot pitch shorter than the overall length.
 group('LeftDragChain')
