@@ -29,17 +29,26 @@ are omitted.
 
 ## Gantry bearing plates
 
-Both long-rail trucks use the same [steel plate](Parts/Bearing_Plate.stp).
-Each truck has one continuous upper and one lower plate, four in total.
-Each 240 × 80 × 3 mm plate covers both square tubes along their full length.
-Two 26 × 12 mm openings clear the rollers. The four Ø9 mm holes align with
-the M8 × 90 screws, 20 mm from each end and 13 mm from each long edge.
+Each truck has two [horizontal plates](Parts/Bearing_Plate.stp) measuring
+240 × 72 × 3 mm and two [side plates](Parts/Side_Bearing_Plate.stp)
+measuring 240 × 70 × 3 mm. Both designs retain two 26 × 12 mm windows.
+The side plates sit on 5 × 16 × 240 mm backing strips. The nearest edges
+of the horizontal and vertical plates are 4 mm apart.
 
-Each truck also has two [side plates](Parts/Side_Bearing_Plate.stp), four
-in total. Each 240 × 70 × 3 mm plate has two 26 × 12 mm windows centred
-20 mm from either end at mid-height. Four Ø9 mm holes on 160 × 54 mm
-centres align with the roller pin positions. The side plates replace the
-old outer connector. The nut mount reaches the new outer face.
+All plates have four rounded 9 × 12 mm slots with matching openings
+through the 16 mm tubes and any backing strips. The horizontal plates
+have transverse slots on 200 × 54 mm centres for the vertical M8 × 90
+screws. Side plates have vertical slots on 160 × 54 mm centres. The
+three millimetres between slot arc centres give a nominal ±1.5 mm
+setting range. The rollers already touch the rail at the modelled
+setting. Inward travel depends on actual rail and bearing dimensions.
+
+Two horizontal M8 × 100 bolts per truck pass through the occupied diagonal
+pair of slots, one upper and one lower. The other pair remains open.
+Each bolt has a 20 mm modelled thread at 1.25 mm pitch, two washers, two
+15.5 mm bearing spacers and a hex nut with a simplified bore. Vertical
+fastener threads are omitted. Check bearing inner race support, slot edge
+distances, tube clamping and weld access before fabrication.
 
 The 32 mm cross rails seat directly above and below the trucks at heights
 of 1002 and 894 mm on centre. The posts have been removed. The upper tube

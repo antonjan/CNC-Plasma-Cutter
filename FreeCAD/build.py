@@ -27,13 +27,19 @@ for f in (root/'3d_prints').glob('*.stl'):
 
 # One continuous plate covers both 16 mm arms from end to end.
 thickness = 3
-bearing_plate = Part.makeBox(80,240,thickness)
+def slot(x,y,length):
+    # Rounded 12 x 9 opening with 3 mm between arc centres.
+    web = Part.makeBox(3,9,length,V(x-1.5,y-4.5,0))
+    for dx in (-1.5,1.5):
+        web = web.fuse(Part.makeCylinder(4.5,length,V(x+dx,y,0)))
+    return web.removeSplitter()
+
+bearing_plate = Part.makeBox(72,240,thickness)
 for y in (40,200):
-    window = Part.makeBox(12,26,thickness+2,V(34,y-13,-1))
-    bearing_plate = bearing_plate.cut(window)
+    bearing_plate = bearing_plate.cut(Part.makeBox(12,26,5,V(30,y-13,-1)))
 for y in (20,220):
-    for x in (13,67):
-        bearing_plate = bearing_plate.cut(Part.makeCylinder(4.5,thickness+2,V(x,y,-1)))
+    for x in (9,63):
+        bearing_plate = bearing_plate.cut(slot(x,y,5).translated(V(0,0,-1)))
 d = App.newDocument('Component')
 d.addObject('Part::Feature','Bearing_Plate').Shape = bearing_plate
 save(d,parts/'Bearing_Plate')
@@ -47,7 +53,7 @@ for y in (20,220):
     side_plate = side_plate.cut(Part.makeBox(12,26,5,V(29,y-13,-1)))
 for x in (8,62):
     for y in (40,200):
-        side_plate = side_plate.cut(Part.makeCylinder(4.5,5,V(x,y,-1)))
+        side_plate = side_plate.cut(slot(x,y,5).translated(V(0,0,-1)))
 d = App.newDocument('Component')
 d.addObject('Part::Feature','Side_Bearing_Plate').Shape = side_plate
 save(d,parts/'Side_Bearing_Plate')
@@ -98,6 +104,36 @@ def tube(name,a,b,w=32):
                                     -968 if name=='LongBrace' else -1100,0)))
     add(name,s)
 
+def threaded_bolt():
+    # M8 x 1.25, simplified helical thread on the nut end.
+    blank = Part.makeCylinder(4,20,V(0,0,80))
+    blank.rotate(V(),V(0,0,1),75)
+    path = Part.makeHelix(1.25,22.5,3.32)
+    points = [V(r,0,z) for r,z in [(4.1,-.52),(3.32,-.035),(3.32,.035),(4.1,.52),(4.1,-.52)]]
+    cutter = path.makePipeShell([Part.makePolygon(points)],True,True)
+    cutter.translate(V(0,0,78.75))
+    return blank.toNurbs().cut(cutter,0.0001).fuse(Part.makeCylinder(4,80))
+
+bolt = threaded_bolt()
+assert 4800 < bolt.Volume < 5000 and bolt.isValid()
+
+def horizontal_axle(x,y,z,direction):
+    axis = X*direction
+    centre = V(x,y,z)
+    def hexagon(offset,length):
+        end = centre + axis*offset
+        points = [end+R(X,a).multVec(Y*7.50555) for a in range(0,360,60)]
+        return Part.Face(Part.makePolygon(points+[points[0]])).extrude(axis*length)
+
+    screw = bolt.copy()
+    screw.Placement = App.Placement(centre-axis*44.6,R(Z,axis))
+    add('HorizontalBolt',screw.fuse(hexagon(-49.9,5.3)),'M8 x 100, pitch 1.25 mm')
+    nut = hexagon(44.6,6.5).cut(Part.makeCylinder(4.1,8,centre+axis*44,axis))
+    add('HorizontalNut',nut,'M8, simplified bore')
+    for side in signs:
+        shaft('HorizontalWasher',centre+axis*(43.8*side),X,1.6,8,4.2)
+        shaft('HorizontalSpacer',centre+axis*(11.25*side),X,15.5,5.5,4.1)
+
 group('Table')
 for i in signs:
     x = i*790
@@ -138,16 +174,29 @@ for i in signs:
             nut = Part.Face(Part.makePolygon(vertices+[vertices[0]])).extrude(Z*6.5)
             add('AxleNut',nut.cut(Part.makeCylinder(4,8,V(u,y,902),Z)))
         shaft('TopBottomRoller',(x,bridge+80*j,z),X,7,11,4)
-        shaft('Pin',(x,bridge+80*j,z),X,76,4)
-    for face, offset in [('Left',-38), ('Right',35)]:
+        horizontal_axle(x,bridge+80*j,z,i)
+        for k in signs:
+            box('SideBacking',(x+37.5*k,bridge,z),5,240,16)
+    # The slots continue through both tube walls and the side backing strips.
+    for arm in list(assembly.Group):
+        if not arm.Name.startswith(('RollerArm','SideBacking')):
+            continue
+        c = arm.Shape.BoundBox.Center
+        for end in signs:
+            horizontal = slot(0,0,100)
+            horizontal.Placement = App.Placement(V(x-50,bridge+80*end,c.z),R(Y,90))
+            arm.Shape = arm.Shape.cut(horizontal)
+            if arm.Name.startswith('RollerArm'):
+                arm.Shape = arm.Shape.cut(slot(c.x,bridge+100*end,100).translated(Z*898))
+    for face, offset in [('Left',-43), ('Right',40)]:
         placed = side_plate.copy()
         placed.Placement = App.Placement(V(x+offset,bridge-120,983),R(Y,90))
         add(face+'SideBearingPlate',placed,'Side_Bearing_Plate.stp, 3 mm steel')
     shaft('DriveNut',(screw,bridge,948),Y,32,8,4)
-    box('NutMount',(i*831.6051,bridge,948),7.2102,32,24)
+    box('NutMount',(i*834.1051,bridge,948),2.2102,32,24)
     for level, z in [('Upper',983), ('Lower',913-thickness)]:
         placed = bearing_plate.copy()
-        placed.translate(V(x-40,bridge-120,z))
+        placed.translate(V(x-36,bridge-120,z))
         add(level+'BearingPlate',placed,'Bearing_Plate.stp, 3 mm steel')
 
 group('Bridge')
@@ -184,12 +233,12 @@ shaft('DriveNut',(cx,bridge,lead),X,40,8,4)
 box('NutSupport',(cx,bridge,upper+41.6051),40,20,7.2102)
 # Drill the reconstructed hollow arms at the axle centrelines.
 for arm in d.Objects:
-    if arm.Name.startswith(('RollerArm','CarriageArm')):
+    if arm.Name.startswith('CarriageArm'):
         for pin in d.Objects:
             if pin.Name.startswith(('Axle','Pin','Bolt')) and arm.Shape.BoundBox.intersect(pin.Shape.BoundBox):
                 arm.Shape = arm.Shape.cut(pin.Shape)
 for plate_obj in d.Objects:
-    if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead')):
+    if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead','Horizontal','SideBacking')):
         for part in d.Objects:
             if part.TypeId == "Part::Feature" and part.Name != plate_obj.Name and plate_obj.Shape.BoundBox.intersect(part.Shape.BoundBox):
                 assert plate_obj.Shape.common(part.Shape).Volume < 1e-6, part.Name

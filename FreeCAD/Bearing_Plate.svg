@@ -3,21 +3,21 @@
   <g font-family="sans-serif" text-anchor="middle" fill="#20384c">
     <text x="450" y="32" font-size="21" font-weight="bold">Gantry bearing plate · 3 mm steel · top view</text>
     <g stroke="#20384c" stroke-width="2">
-      <rect x="90" y="96" width="720" height="240" fill="#d8e5ec"/>
+      <rect x="90" y="108" width="720" height="216" fill="#d8e5ec"/>
       <path d="M90 111h720v48H90z M90 273h720v48H90z" fill="#86afc8" stroke-dasharray="6 4"/>
       <g fill="white">
-        <circle cx="150" cy="135" r="13.5"/><circle cx="750" cy="135" r="13.5"/>
-        <circle cx="150" cy="297" r="13.5"/><circle cx="750" cy="297" r="13.5"/>
+        <rect x="136.5" y="117" width="27" height="36" rx="13.5"/><rect x="736.5" y="117" width="27" height="36" rx="13.5"/>
+        <rect x="136.5" y="279" width="27" height="36" rx="13.5"/><rect x="736.5" y="279" width="27" height="36" rx="13.5"/>
         <rect x="171" y="198" width="78" height="36"/><rect x="651" y="198" width="78" height="36"/>
       </g>
-      <path d="M90 86V60m720 26V60M90 72h340m40 0h340 M80 96H52m28 240H52M64 96v100m0 40v100" fill="none"/>
+      <path d="M90 86V60m720 26V60M90 72h340m40 0h340 M80 108H52m28 216H52M64 108v88m0 40v88" fill="none"/>
     </g>
     <g font-size="17">
-      <text x="450" y="78">240</text><text x="64" y="222">80</text>
+      <text x="450" y="78">240</text><text x="64" y="222">72</text>
       <text x="450" y="141">16 mm square tube beneath plate</text>
       <text x="450" y="222">2 × 26 × 12 roller openings</text>
       <text x="450" y="303">16 mm square tube beneath plate</text>
-      <text x="450" y="373">4 × Ø9 through holes · 200 × 54 centres · all dimensions in mm</text>
+      <text x="450" y="373">4 × 9 × 12 slots · 200 × 54 centres · all dimensions in mm</text>
       <text x="450" y="398">Opening centres are 40 mm from each end on the plate centreline.</text>
     </g>
   </g>
