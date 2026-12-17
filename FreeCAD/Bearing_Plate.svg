@@ -6,6 +6,8 @@
       <rect x="90" y="108" width="720" height="216" fill="#d8e5ec"/>
       <path d="M90 111h720v48H90z M90 273h720v48H90z" fill="#86afc8" stroke-dasharray="6 4"/>
       <g fill="white">
+        <circle cx="450" cy="135" r="13.5"/>
+        <circle cx="450" cy="297" r="13.5"/>
         <rect x="136.5" y="117" width="27" height="36" rx="13.5"/><rect x="736.5" y="117" width="27" height="36" rx="13.5"/>
         <rect x="136.5" y="279" width="27" height="36" rx="13.5"/><rect x="736.5" y="279" width="27" height="36" rx="13.5"/>
         <rect x="171" y="198" width="78" height="36"/><rect x="651" y="198" width="78" height="36"/>
@@ -14,9 +16,9 @@
     </g>
     <g font-size="17">
       <text x="450" y="78">240</text><text x="64" y="222">72</text>
-      <text x="450" y="141">16 mm square tube beneath plate</text>
+      <text x="450" y="181">2 × Ø9 rail holes · 54 apart · 120 from either end</text>
       <text x="450" y="222">2 × 26 × 12 roller openings</text>
-      <text x="450" y="303">16 mm square tube beneath plate</text>
+      <text x="450" y="265">Blue bands show the 16 mm truck tubes</text>
       <text x="450" y="373">4 × 9 × 12 slots · 200 × 54 centres · all dimensions in mm</text>
       <text x="450" y="398">Opening centres are 40 mm from each end on the plate centreline.</text>
     </g>

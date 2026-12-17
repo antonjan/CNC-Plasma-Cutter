@@ -40,6 +40,9 @@ for y in (40,200):
 for y in (20,220):
     for x in (9,63):
         bearing_plate = bearing_plate.cut(slot(x,y,5).translated(V(0,0,-1)))
+# Two fixed rail attachment holes between the adjustable bearing slots.
+for x in (9,63):
+    bearing_plate = bearing_plate.cut(Part.makeCylinder(4.5,5,V(x,120,-1)))
 d = App.newDocument('Component')
 d.addObject('Part::Feature','Bearing_Plate').Shape = bearing_plate
 save(d,parts/'Bearing_Plate')
@@ -60,6 +63,34 @@ save(d,parts/'Side_Bearing_Plate')
 side_plate.exportStep(str(parts/'Side_Bearing_Plate.stp'))
 exported = Part.read(str(parts/'Side_Bearing_Plate.stp'))
 assert exported.isValid() and abs(exported.Volume-side_plate.Volume)<1e-5
+
+def integrated_mount(motor):
+    # The imported top retains its pilot and fastener pattern. Replace the
+    # old tube-end screw holes below it with a solid neck to the truck.
+    name = 'Motor_Plate' if motor else 'BB_Metal_Holder'
+    width = 56 if motor else 32
+    rot = R(Z,-90)*R(Y,180)
+    top = library[name].copy()
+    origin = V(3,120,142.2102) if motor else V(0,120,89)
+    top.Placement = App.Placement(origin,rot).multiply(top.Placement)
+    top = top.common(Part.makeBox(3,240,100,V(0,0,107)))
+    neck = Part.makeBox(3,width,37,V(0,120-width/2,70))
+    base = side_plate.copy()
+    base.Placement = App.Placement(V(0,0,70),R(Y,90))
+    shape = base.fuse(neck).fuse(top).removeSplitter()
+    assert shape.isValid() and len(shape.Solids)==1 and shape.BoundBox.ZMax>150
+    return shape
+
+mounts = {}
+for direction, name in [(-1,'Bearing_Support_Side_Plate'),(1,'Stepper_Side_Plate')]:
+    shape = integrated_mount(direction==1)
+    mounts[direction] = (name,shape)
+    doc = App.newDocument('Component')
+    doc.addObject('Part::Feature',name).Shape = shape
+    save(doc,parts/name)
+    shape.exportStep(str(parts/(name+'.stp')))
+    check = Part.read(str(parts/(name+'.stp')))
+    assert check.isValid() and abs(check.Volume-shape.Volume)<1e-4
 
 d = App.newDocument('CNC')
 signs = (-1,1)
@@ -188,10 +219,16 @@ for i in signs:
             arm.Shape = arm.Shape.cut(horizontal)
             if arm.Name.startswith('RollerArm'):
                 arm.Shape = arm.Shape.cut(slot(c.x,bridge+100*end,100).translated(Z*898))
+        if arm.Name.startswith('RollerArm'):
+            arm.Shape = arm.Shape.cut(Part.makeCylinder(4.5,20,V(c.x,bridge,c.z-10)))
     for face, offset in [('Left',-43), ('Right',40)]:
-        placed = side_plate.copy()
-        placed.Placement = App.Placement(V(x+offset,bridge-120,983),R(Y,90))
-        add(face+'SideBearingPlate',placed,'Side_Bearing_Plate.stp, 3 mm steel')
+        if offset*i > 0:
+            name, mount = mounts[i]
+            add(name,mount.translated(V(x+offset,bridge-120,913)),name+'.stp')
+        else:
+            placed = side_plate.copy()
+            placed.Placement = App.Placement(V(x+offset,bridge-120,983),R(Y,90))
+            add(face+'SideBearingPlate',placed,'Side_Bearing_Plate.stp, 3 mm steel')
     shaft('DriveNut',(screw,bridge,948),Y,32,8,4)
     box('NutMount',(i*834.1051,bridge,948),2.2102,32,24)
     for level, z in [('Upper',983), ('Lower',913-thickness)]:
@@ -204,17 +241,38 @@ group('Bridge')
 centre = 948
 pitch = 35 + thickness + 16
 upper = centre + pitch
-for z in (centre-pitch,upper):
-    half_span = 833 if z == upper else 825
-    tube('CrossRail',(-half_span,bridge,z),(half_span,bridge,z))
+def rail_joint(x,level):
+    # Work inward from the exposed rail face through 32 + 3 + 16 mm.
+    axis = -level*Z
+    face = V(x,bridge,centre+level*(pitch+16))
+    def hexagon(offset,length):
+        p = face + axis*offset
+        vertices = [p+R(Z,a).multVec(Y*7.50555) for a in range(0,360,60)]
+        return Part.Face(Part.makePolygon(vertices+[vertices[0]])).extrude(axis*length)
+    shank = Part.makeCylinder(4,65,face-axis*1.6,axis)
+    add('RailBolt',shank.fuse(hexagon(-6.9,5.3)),'M8 x 65 hex bolt, simplified thread')
+    nut = hexagon(52.6,6.5).cut(Part.makeCylinder(4.1,8,face+axis*52,axis))
+    add('RailNut',nut,'M8 nut')
+    for offset in (-0.8,51.8):
+        shaft('RailWasher',face+axis*offset,axis,1.6,8,4.2)
+    for offset,length in [(16,28),(43,12)]:
+        shaft('RailSleeve',face+axis*offset,axis,length,6,4.5)
+
+for level in signs:
+    z = centre+level*pitch
+    tube('CrossRail',(-828,bridge,z),(828,bridge,z))
+    rail = assembly.Group[-1]
+    for end in signs:
+        for offset in signs:
+            x = end*790+offset*27
+            rail.Shape = rail.Shape.cut(Part.makeCylinder(4.5,34,V(x,bridge,z-17)))
+            rail_joint(x,level)
 lead = upper+53.2102
-shaft('LeadScrew',(0,bridge,lead),X,1666,4)
-plate('Motor_Plate',(836,bridge,lead),R(Z,-90)*R(Y,180))
-box('Motor',(874,bridge,lead),76,56,56)
-shaft('Coupler',(813,bridge,lead),X,30,10,4)
-plate('BB_Metal_Holder',(-836,bridge,upper),R(Z,-90)*R(Y,180))
-plate('BB_Plastic_Holder',(-836,bridge,lead),R(Z,90))
-shaft('Bearing',(-842.5,bridge,lead),X,7,11,4)
+shaft('LeadScrew',(0,bridge,lead),X,1660,4)
+box('Motor',(871,bridge,lead),76,56,56)
+shaft('Coupler',(810,bridge,lead),X,30,10,4)
+plate('BB_Plastic_Holder',(-833,bridge,lead),R(Z,90))
+shaft('Bearing',(-839.5,bridge,lead),X,7,11,4)
 
 group('Carriage')
 cx = -110
@@ -238,10 +296,10 @@ for arm in d.Objects:
             if pin.Name.startswith(('Axle','Pin','Bolt')) and arm.Shape.BoundBox.intersect(pin.Shape.BoundBox):
                 arm.Shape = arm.Shape.cut(pin.Shape)
 for plate_obj in d.Objects:
-    if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead','Horizontal','SideBacking')):
+    if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead','Horizontal','SideBacking','RailBolt','RailNut','RailWasher','RailSleeve','Stepper_Side','Bearing_Support','CrossRail')):
         for part in d.Objects:
             if part.TypeId == "Part::Feature" and part.Name != plate_obj.Name and plate_obj.Shape.BoundBox.intersect(part.Shape.BoundBox):
-                assert plate_obj.Shape.common(part.Shape).Volume < 1e-6, part.Name
+                assert plate_obj.Shape.common(part.Shape).Volume < 1e-6, (plate_obj.Name,part.Name)
 # Rear face is +Y. Flat bars bear on the rear frame and diagonal brace.
 group('MetalCabinet')
 bar = Part.makeBox(40,6,482)

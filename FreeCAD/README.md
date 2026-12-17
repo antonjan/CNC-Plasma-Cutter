@@ -39,8 +39,13 @@ internal latch details are omitted. Verify load capacity before fabrication.
 ## Gantry bearing plates
 
 Each truck has two [horizontal plates](Parts/Bearing_Plate.stp) measuring
-240 × 72 × 3 mm and two [side plates](Parts/Side_Bearing_Plate.stp)
-measuring 240 × 70 × 3 mm. Both designs retain two 26 × 12 mm windows.
+240 × 72 × 3 mm and one [inner side plate](Parts/Side_Bearing_Plate.stp)
+measuring 240 × 70 × 3 mm. The outer plates incorporate the
+[right stepper mount](Parts/Stepper_Side_Plate.stp) and
+[left screw bearing mount](Parts/Bearing_Support_Side_Plate.stp).
+These are single 3 mm parts. Each retains the two roller windows and
+the original mounting pattern above the rail. The plastic bearing holder
+remains separate. The long-axis motor and bearing mounts are unchanged.
 The side plates sit on 5 × 16 × 240 mm backing strips. The nearest edges
 of the horizontal and vertical plates are 4 mm apart.
 
@@ -59,12 +64,30 @@ Each bolt has a 20 mm modelled thread at 1.25 mm pitch, two washers, two
 fastener threads are omitted. Check bearing inner race support, slot edge
 distances, tube clamping and weld access before fabrication.
 
-The 32 mm cross rails seat directly above and below the trucks at heights
-of 1002 and 894 mm on centre. The posts have been removed. The upper tube
-and screw span 1666 mm to clear the plates at the end mounts. The lower
-tube spans 1650 mm. The carriage uses Ø22 mm running rollers in place of
-Ø26 mm to retain the cutter plate hole spacing with the new 108 mm rail
-spacing. The drive nut support is longer to match.
+## Cross rail joints
+
+Both 32 mm square cross rails are 1656 mm long. Their centres are 1002 and
+894 mm above the floor. The ends clear the outer plates by 2 mm. The lead
+screw spans 1660 mm. The carriage uses Ø22 mm rollers at 108 mm rail spacing.
+
+Each end uses two M8 × 65 hex bolts through the rail, horizontal plate and
+16 mm truck tubes. The two fixed Ø9 mm holes in each plate lie 120 mm from
+either end, 9 mm from each long edge. Corresponding holes in each rail are
+11 and 65 mm from each end, centred across the 32 mm face.
+
+| Part | Dimensions in mm | Total |
+| --- | --- | ---: |
+| Hex bolt | M8 × 65 | 8 |
+| Hex nut | M8 | 8 |
+| Washer | Ø16 × Ø8.4 × 1.6 | 16 |
+| Rail sleeve | Ø12 × Ø9 × 28 | 8 |
+| Truck sleeve | Ø12 × Ø9 × 12 | 8 |
+
+Bolt heads face outwards, with nuts inside the trucks. Fit sleeves before
+closing the tubes. Check actual internal dimensions, seam clearance, nut
+access and joint strength. The model assumes 2 mm tube walls. The new
+hardware clears the carriage for centre positions from −620 to +620 mm.
+This is a clearance check, not a specified travel limit.
 
 Check spacers, screw grip length, weld details and full travel before fabrication.
 
