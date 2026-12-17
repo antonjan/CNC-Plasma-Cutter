@@ -345,12 +345,18 @@ box('NutSupport',(cx,bridge,upper+41.6051),40,20,7.2102)
 # Photo-based Z stage. The back plate shares the four front carriage studs.
 group('ZFixed')
 guide_offset = 90
-guide_radius = 5
-guide_length = 340
-guide_bottom = 820
+guide_radius = 4
+guide_length = 700
+back_bottom = 800
+back_height = 700
+back_top = back_bottom + back_height
+guide_bottom = back_bottom - 40
+support_bottom = max(back_bottom,guide_bottom)
+support_top = min(back_top,guide_bottom+guide_length)
+mount_width, mount_height = 40, 35
 stage_y = bridge-74
 slide_height = 948
-back = Part.makeBox(240,5,500,V(cx-120,bridge-44,800))
+back = Part.makeBox(260,5,back_height,V(cx-130,bridge-44,back_bottom))
 for i in signs:
     for j in signs:
         back = back.cut(Part.makeCylinder(4.5,7,V(cx+70*i,bridge-45,centre+81*j),Y))
@@ -358,28 +364,39 @@ add('ZBackPlate',back)
 for i in signs:
     x = cx+i*guide_offset
     shaft('ZGuideRod',(x,stage_y,guide_bottom+guide_length/2),Z,guide_length,guide_radius)
-    for z in (guide_bottom+10,guide_bottom+guide_length-10):
-        support = Part.makeBox(32,42,20,V(x-16,stage_y-12,z-10))
-        add('ZGuideSupport',support.cut(Part.makeCylinder(guide_radius,22,V(x,stage_y,z-11))))
-# A repeating 30 mm section avoids long helical sweep failures in OCCT.
-section = threaded_section(30,2)
-screw = section.fuse([section.translated(Z*30*i) for i in range(1,12)],.0001)
-add('ZLeadScrew',screw.translated(V(cx,stage_y,830)),'Provisional Ø8, 2 mm pitch, 360 mm long')
-for z in (840,1150):
+    for base in (support_bottom,support_top-mount_height):
+        support = Part.makeBox(mount_width,42,mount_height,
+                               V(x-mount_width/2,stage_y-12,base))
+        bore = Part.makeCylinder(guide_radius,mount_height+2,V(x,stage_y,base-1))
+        add('ZGuideSupport',support.cut(bore))
+# The screw follows the rod span. Each segment contains 14 complete turns.
+screw_length = 700
+screw_bottom = guide_bottom
+screw_top = screw_bottom+screw_length
+section = threaded_section(28,2)
+screw = section.fuse([section.translated(Z*28*i) for i in range(1,screw_length//28)],.0001)
+assert abs(screw.optimalBoundingBox().ZLength-screw_length)<.001
+add('ZLeadScrew',screw.translated(V(cx,stage_y,screw_bottom)),'Ø8, 2 mm pitch, 700 mm long')
+for z in (support_bottom+20,support_top-20):
     block = Part.makeBox(42,44,12,V(cx-21,stage_y-14,z-6))
     add('ZScrewSupport',block.cut(Part.makeCylinder(11,14,V(cx,stage_y,z-7))))
     shaft('ZSupportBearing',(cx,stage_y,z),Z,12,11,4.1)
-shaft('ZCoupling',(cx,stage_y,1190),Z,24,10,4.1)
-shaft('ZMotorShaft',(cx,stage_y,1205),Z,30,2.5)
-mount = Part.makeBox(52,56,4,V(cx-26,stage_y-26,1216))
-add('ZMotorBracket',mount.cut(Part.makeCylinder(12,6,V(cx,stage_y,1215))))
+shaft('ZCoupling',(cx,stage_y,screw_top),Z,24,10,4.1)
+shaft('ZMotorShaft',(cx,stage_y,screw_top+15),Z,30,2.5)
+mount = Part.makeBox(52,56,4,V(cx-26,stage_y-26,screw_top+26))
+add('ZMotorBracket',mount.cut(Part.makeCylinder(12,6,V(cx,stage_y,screw_top+25))))
+# Extend the side flanges down to the plate alongside the upper screw support.
 for i in signs:
-    box('ZMotorFlange',(cx+i*24,stage_y+6,1245),4,48,50)
-box('ZStepper',(cx,stage_y,1244),42,42,48)
+    foot = min(back_top-40,screw_top-40)
+    flange = Part.makeBox(4,48,50,V(cx+i*24-2,stage_y-18,screw_top+30))
+    rib = Part.makeBox(4,42,screw_top+26-foot,V(cx+i*24-2,stage_y-12,foot))
+    add('ZMotorFlange',flange)
+    add('ZMotorRib',rib)
+box('ZStepper',(cx,stage_y,screw_top+54),42,42,48)
 
 group('ZMoving')
 face_y = stage_y-16
-front = Part.makeBox(220,5,160,V(cx-110,face_y-5,slide_height-80))
+front = Part.makeBox(230,5,240,V(cx-115,face_y-5,slide_height-120))
 for side in signs:
     x = cx+side*guide_offset
     for row in signs:

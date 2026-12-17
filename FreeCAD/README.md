@@ -22,17 +22,24 @@ photo-based layout. Hide **ZTorchPlate** for a view of the four linear
 bearing blocks and central drive nut. The two groups separate stationary
 parts from the parts that move together. The model has no motion constraints.
 
-| Component | Provisional dimensions in mm |
+| Component | Dimensions in mm |
 | --- | --- |
-| Fixed back plate | 240 × 500 × 5 |
-| Moving torch plate | 220 × 160 × 5 |
-| Two guide rods | Ø10 × 340 on 180 centres |
-| Four linear bearings | Ø10 bore, Ø19 outside, 36 long |
-| Z screw | Ø8 × 360, single start, 2 pitch |
+| Fixed back plate | 260 wide × 700 high × 5 thick |
+| Moving torch plate | 230 wide × 240 high × 5 thick |
+| Two guide rods | Ø8 × 700 on 180 centres |
+| Four fixed guide supports | 40 wide × 35 high × 42 deep |
+| Four linear bearings | Ø8 bore, Ø19 outside, 36 long |
+| Z screw | Ø8 × 700, single start, 2 pitch |
 | Stepper envelope | 42 × 42 × 48 |
 
+The layout assumes the rods project 40 mm below the back plate, with the
+upper ends 40 mm below its top edge. The screw follows the same span.
+The motor bracket extends above the plate. Plate thickness, guide
+spacing, support depth, bearing outside dimensions, screw pitch and motor
+size remain provisional.
+
 The screw thread is illustrative. Nut bores are simplified. The motion
-check sampled eight plate centre heights from 920 to 1060 mm in 20 mm
+check sampled 19 plate centre heights from 920 to 1280 mm in 20 mm
 increments. Verify actual dimensions, thread fit, motor and support
 fastenings, torch clamp, end stops and full travel before fabrication.
 The preview simplifies thread detail and hides the front plate and screws
