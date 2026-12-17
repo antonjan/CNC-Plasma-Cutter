@@ -1,5 +1,6 @@
 """Run with FreeCAD's Python environment or from its Python console."""
 from pathlib import Path
+from math import sin, pi
 import FreeCAD as App, Part, Mesh
 V, R = App.Vector, App.Rotation
 X,Y,Z = V(1,0,0),V(0,1,0),V(0,0,1)
@@ -337,6 +338,120 @@ for obj in assembly.Group:
     for other in d.Objects:
         if other.TypeId == 'Part::Feature' and obj.Name != other.Name and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
             assert obj.Shape.common(other.Shape).Volume < 1e-6, (obj.Name,other.Name)
+# Measured link envelope is 60 mm wide by 60 mm long. The overlapping
+# ends make the assumed pivot pitch shorter than the overall length.
+group('LeftDragChain')
+chain_x = -915
+chain_z = 800
+link_pitch = 36
+bend_links = 8
+radius = link_pitch/(2*sin(pi/(2*bend_links)))
+fixed_y = 936
+moving_y = bridge+36
+straight_links = 50
+lower_count = (straight_links*link_pitch+fixed_y-moving_y)/(2*link_pitch)
+assert lower_count.is_integer() and 0 < lower_count < straight_links
+lower_count = int(lower_count)
+upper_z = chain_z+2*radius
+
+link_width = 60
+link_length = 60
+clear_width = 50
+wall = (link_width-clear_width)/2
+ear_width = wall/2
+ear_radius = (link_length-link_pitch)/2
+half_pitch = link_pitch/2
+web_length = link_pitch-2*ear_radius-2
+
+def link_shape():
+    # The full-width web stops 1 mm short of the neighbouring pivot disc.
+    def crossbar(z):
+        return Part.makeBox(clear_width,web_length,5,V(-clear_width/2,-web_length/2,z))
+    shape = crossbar(-17.5)
+    for side in signs:
+        inside = side*clear_width/2
+        cheek = Part.makeBox(wall,web_length,35,
+                             V(min(inside,inside+side*wall),-web_length/2,-17.5))
+        for end in signs:
+            x = inside + (side*ear_width if end>0 else 0)
+            ear = Part.makeBox(ear_width,half_pitch,2*ear_radius,
+                               V(min(x,x+side*ear_width),min(0,end*half_pitch),-ear_radius))
+            pivot = V(x,end*half_pitch,0)
+            ear = ear.fuse(Part.makeCylinder(ear_radius,ear_width,pivot,X*side))
+            cheek = cheek.fuse(ear).cut(Part.makeCylinder(3,ear_width,pivot,X*side))
+        shape = shape.fuse(cheek)
+    return shape.fuse(crossbar(12.5)).removeSplitter()
+
+def chain_pivots(point):
+    for side in signs:
+        shaft('ChainPivot',point+X*(side*(clear_width+wall)/2),X,wall,3)
+
+link = link_shape()
+assert link.isValid() and len(link.Solids)==1
+link.exportStep(str(parts/'Drag_Chain_Link.stp'))
+link_check = Part.read(str(parts/'Drag_Chain_Link.stp'))
+assert link_check.isValid() and abs(link_check.Volume-link.Volume)<1e-5
+assert abs(link_check.BoundBox.XLength-link_width)<1e-5
+assert abs(link_check.BoundBox.YLength-link_length)<1e-5
+point = V(chain_x,fixed_y,chain_z)
+angles = ([180]*lower_count +
+          [180-(j+.5)*180/bend_links for j in range(bend_links)] +
+          [0]*(straight_links-lower_count))
+for angle in angles:
+    rotation = R(X,angle)
+    step = rotation.multVec(Y*link_pitch)
+    placed = link.copy()
+    placed.Placement = App.Placement(point+step*.5,rotation)
+    add('ChainLink',placed,'Drag_Chain_Link.stp')
+    chain_pivots(point)
+    point = point+step
+assert (point-V(chain_x,moving_y,upper_z)).Length < 1e-6
+chain_pivots(point)
+
+def chain_mount_holes(shape,y,z):
+    # Paired transverse clearance holes, shared by shoe and support.
+    for side in signs:
+        centre = V(chain_x+side*17.5,y+21,z-25)
+        shape = shape.cut(Part.makeCylinder(2.75,16,centre))
+    return shape
+
+# Full-length channel and four L supports on the outside of the left frame.
+channel = Part.makeBox(82,2000,3,V(chain_x-41,-1000,779.5))
+for dx in (-41,38):
+    channel = channel.fuse(Part.makeBox(3,2000,20,V(chain_x+dx,-1000,782.5)))
+add('ChainChannel',chain_mount_holes(channel.removeSplitter(),fixed_y,chain_z))
+for y in (-900,-300,300,900):
+    bracket = Part.makeBox(150,40,5,V(-956,y-20,774.5))
+    bracket = bracket.fuse(Part.makeBox(5,40,52.5,V(-811,y-20,779.5)))
+    add('ChainSupport',bracket.removeSplitter())
+
+# End shoes mate with the free half of each link cheek. The moving shelf
+# crosses above the lead screw and attaches to the left bearing support.
+for moving in (False,True):
+    y,z = (moving_y,upper_z) if moving else (fixed_y,chain_z)
+    shoe = Part.makeBox(link_width,25,5,V(chain_x-link_width/2,y+11,z-17.5))
+    for side in signs:
+        x = chain_x+side*(clear_width/2 + (0 if moving else ear_width))
+        pin = V(x,y,z)
+        lug = Part.makeBox(ear_width,25,18,V(min(x,x+side*ear_width),y,z-9))
+        lug = lug.fuse(Part.makeCylinder(9,ear_width,pin,X*side))
+        lug = lug.fuse(Part.makeBox(ear_width,12,4,V(min(x,x+side*ear_width),y+13,z-13)))
+        shoe = shoe.fuse(lug.cut(Part.makeCylinder(3,ear_width,pin,X*side)))
+    shoe = chain_mount_holes(shoe.removeSplitter(),y,z)
+    name = 'ChainMovingShoe' if moving else 'ChainFixedShoe'
+    add(name,shoe)
+    filename = 'Chain_Moving_Shoe.stp' if moving else 'Chain_Fixed_Shoe.stp'
+    shoe.translated(V(-chain_x,-y,17.5-z)).exportStep(str(parts/filename))
+shelf = Part.makeBox(115,19,4,V(-948,moving_y+11,upper_z-21.5))
+shelf = shelf.fuse(Part.makeBox(4,19,15,V(-837,moving_y+11,upper_z-17.5)))
+add('ChainGantryBracket',chain_mount_holes(shelf.removeSplitter(),moving_y,upper_z))
+# Check all chain interfaces, including the return bend, in the displayed pose.
+checked = [o for o in d.Objects if o.TypeId=='Part::Feature' and o not in assembly.Group]
+for obj in assembly.Group:
+    for other in checked:
+        if obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
+            assert obj.Shape.common(other.Shape).Volume < 1e-5, (obj.Name,other.Name)
+    checked.append(obj)
 d.recompute()
 shapes = [o.Shape for o in d.Objects if o.TypeId=='Part::Feature']
 assert all(s.isValid() and len(s.Solids)==1 for s in shapes)

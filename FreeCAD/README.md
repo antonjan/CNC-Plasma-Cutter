@@ -19,6 +19,33 @@ without the FreeCAD groups.
   The weldment detail puts the frame top 100 mm below the leg tops.
   The overall layout follows `PDF's and Dimensions/CNC_Full_Assembly.pdf`.
 
+## Left cable drag chain
+
+The fixed end feeds from the rear (+Y). The lower run follows the outside
+of the left rail toward the front. The upper run returns to the left
+gantry truck. Four brackets carry the 2000 mm channel. The moving bracket
+passes above the lead screw. Hide the LeftDragChain group for access.
+
+The [link](Parts/Drag_Chain_Link.stp) has a 25 mm high × 50 mm wide clear
+opening. Each link measures 60 mm wide × 60 mm long × 35 mm high overall.
+The 5 mm sides overlap at the pivots. The model uses 58 links at an assumed
+36 mm pin-to-pin pitch, giving 2088 mm along the chain. Eight links turn through
+180°. The 92.3 mm pivot radius gives 149.5 mm between the facing surfaces
+of the straight runs, matching the approximate 150 mm measurement.
+
+The [fixed shoe](Parts/Chain_Fixed_Shoe.stp) and
+[moving shoe](Parts/Chain_Moving_Shoe.stp) each have two vertical mounting
+holes on 35 mm centres across the chain. Matching holes pass through the
+rear channel floor and moving bracket. The model assumes Ø5.5 mm clearance
+for M5 fasteners and places the row 21 mm from the pivot axis.
+
+![Mounting hole layout](Chain_Mount.svg)
+
+The model shows one static position. Pitch, overall height and attachment
+details are assumptions. Check the purchased chain, unsupported span, cable
+bend limits and travel before fabrication. Cables, mounting screws and
+strain relief are omitted.
+
 ## Rear-left cabinet
 
 The 400 × 400 × 200 mm cabinet sits on the rear face (+Y) at the machine's

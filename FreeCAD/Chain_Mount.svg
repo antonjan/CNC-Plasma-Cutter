@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430">
+  <rect width="760" height="430" fill="white"/>
+  <g font-family="sans-serif" text-anchor="middle" fill="#20384c" font-size="18">
+    <text x="380" y="35" font-size="22" font-weight="bold">Drag chain mounting footprint · both ends</text>
+    <g stroke="#20384c" stroke-width="2">
+      <rect x="140" y="123" width="480" height="200" fill="#e6eef3"/>
+      <circle cx="240" cy="203" r="22" fill="white"/>
+      <circle cx="520" cy="203" r="22" fill="white"/>
+      <path d="M240 70V235M520 70V235M205 203H555" stroke-dasharray="10 4 2 4"/>
+      <path d="M240 81H350M410 81H520M140 333V377M620 333V377M140 362H354M406 362H620"/>
+      <path d="M240 81l12 -5v10zM520 81l-12 -5v10zM140 362l12 -5v10zM620 362l-12 -5v10z"/>
+    </g>
+    <text x="380" y="87" font-weight="bold">35</text>
+    <text x="380" y="368">60</text>
+    <text x="380" y="160">Pivot side</text>
+    <text x="380" y="280">2 × Ø5.5 mm through holes</text>
+    <text x="380" y="409">Dimensions in mm · 12.5 mm from each side to the hole centre</text>
+  </g>
+</svg>
