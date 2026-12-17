@@ -25,17 +25,21 @@ for f in (root/'3d_prints').glob('*.stl'):
     d.addObject('Mesh::Feature',f.stem).Mesh = Mesh.Mesh(str(f))
     save(d,parts/f.stem)
 
-# Local origin at the outer edge. The notch faces the truck centre.
-strap = Part.makeBox(80,34,3)
-strap = strap.cut(Part.makeBox(14,5,5,V(33,30,-1)))
-for hole_x in (13,67):
-    strap = strap.cut(Part.makeCylinder(4.5,5,V(hole_x,20,-1)))
+# One continuous plate covers both 16 mm arms from end to end.
+thickness = 3
+bearing_plate = Part.makeBox(80,240,thickness)
+for y in (40,200):
+    window = Part.makeBox(12,26,thickness+2,V(34,y-13,-1))
+    bearing_plate = bearing_plate.cut(window)
+for y in (20,220):
+    for x in (13,67):
+        bearing_plate = bearing_plate.cut(Part.makeCylinder(4.5,thickness+2,V(x,y,-1)))
 d = App.newDocument('Component')
-d.addObject('Part::Feature','Bearing_Plate').Shape = strap
+d.addObject('Part::Feature','Bearing_Plate').Shape = bearing_plate
 save(d,parts/'Bearing_Plate')
-strap.exportStep(str(parts/'Bearing_Plate.stp'))
+bearing_plate.exportStep(str(parts/'Bearing_Plate.stp'))
 exported = Part.read(str(parts/'Bearing_Plate.stp'))
-assert exported.isValid() and abs(exported.Volume-strap.Volume)<1e-5
+assert exported.isValid() and abs(exported.Volume-bearing_plate.Volume)<1e-5
 
 d = App.newDocument('CNC')
 signs = (-1,1)
@@ -125,15 +129,11 @@ for i in signs:
     shaft('DriveNut',(screw,bridge,948),Y,32,8,4)
     box('NutMount',(i*833,bridge,948),4,32,24)
     box("PostBase",(x,bridge+32,975),38,32,16)
-    tube('BridgePost',(x,bridge+32,983),(x,bridge+32,1120))
-    # Short straps at both ends clear the cross rail and top/bottom rollers.
-    for end in signs:
-        y = bridge+100*end
-        for level, z in [('Upper',983), ('Lower',910)]:
-            placed = strap.copy()
-            placed.Placement = App.Placement(V(x+40*end,y+20*end,z),
-                                             R(Z,180 if end>0 else 0))
-            add(level+'BearingPlate',placed,'Bearing_Plate.stp, 3 mm steel')
+    tube('BridgePost',(x,bridge+32,983+thickness),(x,bridge+32,1120+thickness))
+    for level, z in [('Upper',983), ('Lower',913-thickness)]:
+        placed = bearing_plate.copy()
+        placed.translate(V(x-40,bridge-120,z))
+        add(level+'BearingPlate',placed,'Bearing_Plate.stp, 3 mm steel')
 
 group('Bridge')
 for z in (999,1103):
@@ -162,6 +162,10 @@ for j in signs:
 plate('Rotor_Arm_Connector_Plate',(cx,bridge,1140),R(X,90))
 shaft('DriveNut',(cx,bridge,lead),X,40,8,4)
 box('NutSupport',(cx,bridge,1145.1),40,20,4.2)
+# The lower cross rail now seats on the upper plates.
+for component in d.Bridge.Group + d.Carriage.Group:
+    component.Placement = App.Placement(Z*thickness,R()).multiply(component.Placement)
+
 # Drill the reconstructed hollow arms at the axle centrelines.
 for arm in d.Objects:
     if arm.Name.startswith(('RollerArm','CarriageArm')):

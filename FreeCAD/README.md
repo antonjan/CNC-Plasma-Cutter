@@ -30,12 +30,14 @@ are omitted.
 ## Gantry bearing plates
 
 Both long-rail trucks use the same [steel plate](Parts/Bearing_Plate.stp).
-Fit one above and one below each end, eight total. Each 80 × 34 × 3 mm
-plate spans both square tubes for welding. The 14 × 4 mm roller notch
-faces the truck centre. The two Ø9 mm holes are 54 mm apart, 13 mm from
-the sides and 20 mm from the unnotched edge. M8 × 90 screws and nuts are
-simplified. Confirm bearing spacers, screw grip length, weld details and
-full travel before fabrication.
+Each truck has one continuous upper and one lower plate, four in total.
+Each 240 × 80 × 3 mm plate covers both square tubes along their full length.
+Two 26 × 12 mm openings clear the rollers. The four Ø9 mm holes align with
+the M8 × 90 screws, 20 mm from each end and 13 mm from each long edge.
+The bridge and carriage sit 3 mm higher to accommodate the upper plates.
+Check spacers, screw grip length, weld details and full travel before fabrication.
+
+![Plate dimensions and tube positions](Bearing_Plate.svg)
 
 ## Assumptions to check
 
