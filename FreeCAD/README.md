@@ -7,6 +7,36 @@ without the FreeCAD groups.
 
 ![Machine preview](Preview.png)
 
+## Removable slat bed
+
+[Open the bed assembly](Parts/Slat_Bed.FCStd). The sheet rests on 39
+replaceable mild steel slats at 740 mm above the floor. The 1,500 mm span
+and 1,900 mm distance between the first and last slat centres describe
+sheet support. Cutting travel depends on the machine stops and torch offset.
+
+![Slat bed with one slat raised in the detail view](Slat_Bed.png)
+
+| Part | Quantity | Dimensions in mm |
+| --- | ---: | --- |
+| [Slat](Parts/Bed_Slat.stp) | 39 | 1,500 × 50 × 3 on edge, 50 pitch, 47 clear |
+| [Notched support rail](Parts/Bed_Comb.stp) | 3 | 1,920 × 60 × 6 with 39 slots, 4 wide × 20 deep |
+| Side stop | 2 | 1,920 × 70 × 4, 2 clearance per end of each slat |
+| Cross tube | 3 | 1,536 long, 40 × 40 × 2 |
+| Hanger plate | 6 | 222 × 60 × 6 |
+
+Hangers meet the inside faces of the long frame tubes. Cross tubes support
+the rails at Y = −900, 0 and 900 mm. The welds are not modelled. Leave the
+slats loose for individual replacement. Check frame loads, welds, deflection
+and actual slot fit before fabrication. No load rating is established.
+
+**Z clearance**. The holder base now drops the jaw 24 mm below the existing
+bolt line. The nominal torch tip is 34 mm above the empty slats in the saved
+pose. The fixed rods and screw have only 20 mm clearance over the slats.
+Sheet thickness, distortion and fixtures reduce that gap. The old low
+position (plate centre at 910 mm) puts the centred tip 4 mm below the slat
+tops. Recheck travel limits against the actual work and torch before use.
+No controller settings have been changed.
+
 ## Overhead cable and hose boom
 
 [Open the boom and lead route](Parts/Cable_Boom.FCStd). The orange route
@@ -59,10 +89,37 @@ Confirm the case, feet, weight, hose and cable space, cooling clearances,
 retention and support strength before fabrication. The slots are for
 restraints and do not represent a factory mounting pattern.
 
+## Handheld torch mount
+
+[Open the holder](Parts/Torch_Mount.FCStd) or [inspect it on the Z slide](Parts/Z_Torch_Slide.FCStd).
+Hide **TorchReference** to inspect the split clamp.
+
+![Z plate and exploded torch clamp](Torch_Mount.png)
+
+The clamp fits the measured Ø21 mm straight grip. The [base](Parts/Torch_Mount_Base.stp)
+and [removable cap](Parts/Torch_Mount_Cap.stp) form a Ø25 mm bore with two
+2 mm liner halves. Each jaw is 18 mm wide along the handle. The split gap
+is 2 mm. Two M5 × 35 socket screws on 46 mm centres retain the cap.
+Base threads are represented at nominal diameter, not tap drill diameter.
+
+The [230 × 240 × 5 mm moving plate](Parts/Z_Torch_Plate.stp) has two new
+Ø6.6 mm holes. Facing the torch side with the handle extending right, their
+centres are 144 and 178 mm from the left edge and 30 mm above the bottom.
+Two M6 × 25 bolts with washers and rear nuts secure the 56 × 84 × 10 mm
+flange. Its 7.6 × 23.6 mm slots allow ±8 mm vertical adjustment when level.
+Tilting the clamp uses some of that travel. The nominal nozzle axis is
+centred across the plate and 48 mm in front of it.
+
+The reference torch assumes a right-angle head and a 46 mm distance from
+the nozzle axis to the clamp centre. Check the actual angle, available
+straight grip length, trigger clearance, lead routing, liner compression
+and tip height relative to the cutting bed before machining. The model
+does not include the lead from the saddle to the torch or a breakaway.
+
 ## X carriage and Z torch slide
 
 Open [Carriage_Bearings.FCStd](Parts/Carriage_Bearings.FCStd) to inspect
-the X carriage from the rear. In the full machine, hide **ZFixed** and
+the X carriage from the rear. In the full machine, hide **ZFixed**, **TorchMount**, **TorchReference** and
 **ZMoving** to see the **Carriage** group. Hide **CNC_Cutter_Plate** to
 expose the four 240 × 16 × 16 mm square tubes. The assembly has four
 horizontal and four vertical rollers, M8 studs with threaded ends, washers,
@@ -71,8 +128,7 @@ Z back plate. The separate carriage file retains the 5 mm space for it.
 
 Open [Z_Torch_Slide.FCStd](Parts/Z_Torch_Slide.FCStd) to inspect the
 photo-based layout. Hide **ZTorchPlate** for a view of the four linear
-bearing blocks and central drive nut. The two groups separate stationary
-parts from the parts that move together. The model has no motion constraints.
+bearing blocks and central drive nut. Move ZMoving, TorchMount and TorchReference together relative to ZFixed. The model has no motion constraints.
 
 | Component | Dimensions in mm |
 | --- | --- |
@@ -90,9 +146,10 @@ fits entirely on the back plate. Plate thickness, guide spacing, support
 depth, bearing outside dimensions, screw pitch and motor size remain
 provisional.
 
-The screw thread is illustrative. Nut bores are simplified. The clearance
-check covers a 140 mm range of motion with the moving plate centre 910 to
-1050 mm above the floor. This is a checked range, not the maximum stroke.
+The screw thread is illustrative. Nut bores are simplified. The empty-bed clearance
+check covers plate centre heights of 924 to 1050 mm with the clamp level
+and ±8 mm adjustment. At the lowest setting the modelled tip clears the
+empty slats by 2 mm. This check excludes material and fixtures.
 Verify actual dimensions, thread fit, motor and support
 fastenings, torch clamp, end stops and full travel before fabrication.
 
@@ -236,7 +293,7 @@ the 2 m rails. The bridge and carriage positions are illustrative. Verify
 brace cuts, 2 mm tube walls, rail spacing, mounting offsets, bearing sizes,
 motor envelopes and the reconstructed brackets against the original assembly.
 The X and Y lead screws are smooth cylinders. Some fasteners are simplified
-or omitted. The torch, clamp, cutting bed, wiring and controller are omitted.
+or omitted. Wiring is omitted. The torch and controller are approximate.
 
 Use this for layout review. Check dimensions, connections and full travel
 before making parts. A STEP export of the complete SOLIDWORKS assembly

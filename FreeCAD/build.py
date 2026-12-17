@@ -10,7 +10,7 @@ parts = out/'Parts'
 parts.mkdir(exist_ok=True)
 library = {}
 def save(doc, path):
-    if path.name in ('Control_Cabinet','CNC_Machine','Cable_Boom'):
+    if path.name in ('Control_Cabinet','CNC_Machine','Cable_Boom','Slat_Bed','Torch_Mount','Z_Torch_Slide'):
         for obj in doc.Objects:
             obj.Visibility = True
         if path.name == 'Control_Cabinet':
@@ -408,6 +408,66 @@ for x in (cx-10,cx+10):
         nut = nut.cut(drill)
         shaft('ZNutScrew',p+Y*6,Y,12,2)
         shaft('ZSocketHead',p-Y*2,Y,4,3.5)
+# Removable split holder, handle along +X. Measured grip diameter.
+group('TorchMount')
+grip_diameter = 21.0
+grip_radius = grip_diameter/2
+liner = 2
+assert 20 <= grip_diameter <= 30
+plate_y = face_y-5
+bolt_z = slide_height-90
+mount_z = bolt_z-24  # Reach the recessed slats with the same slide holes.
+jaw_x = cx+46
+grip_y = plate_y-48
+origin = V(jaw_x,grip_y,mount_z)
+# Integral mounting flange and rear jaw. Leave a 2 mm split.
+base = Part.makeBox(56,10,84,V(jaw_x-28,plate_y-10,mount_z-30))
+base = base.fuse(Part.makeBox(18,37,60,origin+V(-9,1,-30))).removeSplitter()
+cap = Part.makeBox(18,21,60,origin+V(-9,-22,-30))
+bore = Part.makeCylinder(grip_radius+liner,20,origin-10*X,X)
+base,cap = base.cut(bore),cap.cut(bore)
+def holder_hex(name,p,height,flat,inside):
+    pts = [p+R(Y,a).multVec(X*(flat/3**.5)) for a in range(0,360,60)]
+    solid = Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(Y*height)
+    if inside:
+        solid = solid.cut(Part.makeCylinder(inside,height+2,p-Y,Y))
+    add(name,solid)
+for side in signs:
+    p = V(jaw_x+side*17,plate_y,bolt_z)
+    # 7.6 x 23.6 mm slots in the flange, round holes in the slide.
+    slot_cut = Part.makeBox(7.6,12,16,p+V(-3.8,-11,-8))
+    for end in signs:
+        slot_cut = slot_cut.fuse(Part.makeCylinder(3.8,12,p-11*Y+end*8*Z,Y))
+    base = base.cut(slot_cut)
+    front = front.cut(Part.makeCylinder(3.3,7,p-Y,Y))
+    shaft('HolderWasher',p-10.8*Y,Y,1.6,7,3.2)
+    shaft('HolderBoltM6',p+.9*Y,Y,25,3)
+    holder_hex('HolderHead',p-15.6*Y,4,10,0)
+    holder_hex('HolderNut',p+5*Y,5,10,3.1)
+    # M5 x 35, nominal tapped holes shown at major diameter.
+    q = origin+side*23*Z
+    cap = cap.cut(Part.makeCylinder(2.75,24,q-23*Y,Y))
+    base = base.cut(Part.makeCylinder(2.5,16,q,Y))
+    shaft('ClampScrewM5',q-4.5*Y,Y,35,2.5)
+    head = Part.makeCylinder(4.25,5,q-27*Y,Y)
+    pts = [q-28*Y+R(Y,a).multVec(X*(4/3**.5)) for a in range(0,360,60)]
+    add('ClampSocket',head.cut(Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(4*Y)))
+    pad = bore.cut(Part.makeCylinder(grip_radius,22,origin-11*X,X))
+    pad = pad.common(Part.makeBox(18,20,40,origin+V(-9,1 if side>0 else -21,-20)))
+    add('GripLiner',pad)
+add('HolderBase',base)
+add('HolderCap',cap)
+# Separate illustrative torch for fitting review. No trigger actuation.
+group('TorchReference')
+shaft('TorchGrip',(cx+90,grip_y,mount_z),X,120,grip_radius)
+shaft('TorchHead',(cx,grip_y,mount_z-7),Z,42,14)
+add('TorchNeck',Part.makeCylinder(8,20,V(cx+10,grip_y,mount_z),X).cut(d.TorchHead.Shape))
+add('TorchCup',Part.makeCone(10,14,26,V(cx,grip_y,mount_z-54)))
+shaft('TorchTip',(cx,grip_y,mount_z-57),Z,6,4)
+box('TorchSwitch',(cx+112,grip_y,mount_z+grip_radius+4),28,12,8)
+box('TorchLever',(cx+90,grip_y,mount_z+grip_radius+10),64,10,4)
+shaft('TorchBoot',(cx+162,grip_y,mount_z),X,24,11)
+assembly = d.ZMoving
 add('ZTorchPlate',front)
 add('ZTravelNut',nut.cut(Part.makeCylinder(4.1,28,V(cx,stage_y,slide_height-14))))
 
@@ -423,7 +483,18 @@ def save_detail(name,groups):
     save(doc,parts/name)
 
 save_detail('Carriage_Bearings',[d.Carriage])
-save_detail('Z_Torch_Slide',[d.ZFixed,d.ZMoving])
+for obj in d.TorchMount.Group+d.TorchReference.Group:
+    for other in d.Objects:
+        if other.TypeId=='Part::Feature' and other!=obj and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
+            assert obj.Shape.common(other.Shape).Volume<1e-5,(obj.Name,other.Name)
+save_detail('Z_Torch_Slide',[d.ZFixed,d.ZMoving,d.TorchMount,d.TorchReference])
+save_detail('Torch_Mount',[d.TorchMount,d.TorchReference])
+for filename,shape in [('Torch_Mount_Base',base),('Torch_Mount_Cap',cap),('Z_Torch_Plate',front)]:
+    path = str(parts/(filename+'.stp'))
+    shape.exportStep(path)
+    restored = Part.read(path)
+    assert restored.isValid() and abs(restored.Volume-shape.Volume)<.001
+
 for plate_obj in d.Objects:
     if 'BearingPlate' in plate_obj.Name or plate_obj.Name.startswith(('AxleScrew','AxleNut','ScrewHead','Horizontal','SideBacking','Stepper_Side','Bearing_Support','CrossRail')):
         for part in d.Objects:
@@ -863,6 +934,39 @@ for item in d.ServiceBoom.Group+d.TorchLeadRoute.Group:
         if other.TypeId=='Part::Feature' and other!=item and item.Shape.BoundBox.intersect(other.Shape.BoundBox):
             assert item.Shape.common(other.Shape).Volume < 1e-4,(item.Name,other.Name)
 save_detail('Cable_Boom',[d.ServiceBoom,d.TorchLeadRoute])
+
+# Lift-out slats span X. The three combs sit on cross tubes suspended
+# from the inside faces of the long frame members.
+group('SlatBedFrame')
+bed_top = 740
+stations = range(-950,951,50)
+for y in (-900,0,900):
+    tube('BedCrossTube',(-768,y,630),(768,y,630),40)
+    for side in signs:
+        box('BedHanger',(771*side,y,721),6,60,222)
+for side in signs:
+    box('BedEndFence',(754*side,0,685),4,1920,70)
+comb = Part.makeBox(6,1920,60,V(-3,-960,650))
+slots = [Part.makeBox(8,4,21,V(-4,y-2,bed_top-50)) for y in stations]
+comb = comb.cut(slots)
+for x in (-725,0,725):
+    add('BedComb',comb.translated(V(x,0,0)),'Bed_Comb.stp')
+group('BedSlats')
+slat = Part.makeBox(1500,3,50,V(-750,-1.5,bed_top-50))
+for y in stations:
+    add('BedSlat',slat.translated(V(0,y,0)),'Bed_Slat.stp')
+bed_items = d.SlatBedFrame.Group+d.BedSlats.Group
+for obj in bed_items:
+    for other in d.Objects:
+        if other.TypeId=='Part::Feature' and other!=obj and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
+            assert obj.Shape.common(other.Shape).Volume<1e-5,(obj.Name,other.Name)
+for filename,member in [('Bed_Comb',comb),('Bed_Slat',slat)]:
+    path = str(parts/(filename+'.stp'))
+    member.exportStep(path)
+    check_member = Part.read(path)
+    assert check_member.isValid() and abs(check_member.Volume-member.Volume)<.001
+save_detail('Slat_Bed',[d.SlatBedFrame,d.BedSlats])
+
 
 d.recompute()
 shapes = [o.Shape for o in d.Objects if o.TypeId=='Part::Feature']
