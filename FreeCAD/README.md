@@ -7,23 +7,50 @@ without the FreeCAD groups.
 
 ![Machine preview](Preview.png)
 
+## Overhead cable and hose boom
+
+[Open the boom and lead route](Parts/Cable_Boom.FCStd). The orange route
+represents the 5,000 mm cable and hose bundle in its 24 mm fabric sleeve.
+The bundle rises beside the cutter through a rear eye, then runs diagonally
+to a suspended roller over the centre of the table. The 40 mm square mast
+stands on the rear-right shelf. Overall height is 2,970 mm.
+
+The model uses 4,300 mm from the cutter socket to the Z backplate saddle.
+The remaining 700 mm is an allowance for the connection to the torch and
+Z travel. The torch inlet position is unknown, so this tail is unmodelled.
+At the bottom of the checked Z stroke the moving plate centre is 540 mm
+below the saddle. Confirm the actual tail length including bends and fittings.
+
+The roller rises to take up slack. The calculated roller axis height is
+2,615 mm above the floor when the saddle is directly below the roller exit,
+2,062 mm at the rear corners and 1,969 mm at the front corners
+(X ±806, Y ±1,000 mm). This requires about 646 mm of balancer travel.
+
+The CAD shows one pose with idealised taut spans and 120 mm centreline
+bend radii. It does not simulate gravity, swinging, friction or pulling force.
+Check headroom, allowable bend radius, sleeve wear, lead retention, balancer
+force and clearance throughout travel. The balancer and supports are concepts.
+Verify mounting details, shelf loads and mast stiffness before fabrication.
+
 ## Rear-right plasma cutter shelf
 
 The [mount assembly](Parts/Plasma_Mount.FCStd) sits outside the rear
 frame on the machine’s right. It appears on the left in the rear view.
-Hide **CUT40CT** to inspect **PlasmaMount**. The controls face the rear
-and the shelf surface is 350 mm above the floor.
+Hide **CUT40CT** to inspect **PlasmaMount**. The controls face left (−X) toward
+the rear enclosure. The plate sits 350 mm above the floor with its 520 mm
+edge parallel to the rear frame.
 
 | Part | Quantity | Provisional dimensions in mm |
 | --- | ---: | --- |
-| [Steel base plate](Parts/Plasma_Base_Plate.stp) | 1 | 360 wide × 520 deep × 4 |
+| [Steel base plate](Parts/Plasma_Base_Plate.stp) | 1 | 520 wide × 360 deep × 4 |
 | Uprights | 2 | 32 × 32 × 2 square tube, 702 long |
-| Arms | 2 | 32 × 32 × 2 square tube, 520 long |
-| Triangular gussets | 2 | 420 horizontal × 170 vertical × 6 |
+| Arms | 2 | 32 × 32 × 2 square tube, 360 long |
+| Triangular gussets | 2 | 260 horizontal × 170 vertical × 6 |
 
 The [editable plate](Parts/Plasma_Base_Plate.FCStd) has four 10 × 50 mm
-rounded strap slots. Their centres are 58 mm from the sides and 100 mm
-from the ends. The shelf extends 552 mm beyond the rear frame. The
+rounded strap slots. The original plate rotates with the cutter. Slot
+centres are now 100 mm from the left and right edges and 58 mm from the
+front and rear edges. The shelf extends 392 mm beyond the rear frame. The
 uprights contact the rear frame and brace. Welds and restraints are omitted.
 
 The MAC AFRIC CUT 40CT is a photo-based fit model. The assumed case is
@@ -68,8 +95,6 @@ check covers a 140 mm range of motion with the moving plate centre 910 to
 1050 mm above the floor. This is a checked range, not the maximum stroke.
 Verify actual dimensions, thread fit, motor and support
 fastenings, torch clamp, end stops and full travel before fabrication.
-The preview simplifies thread detail and hides the front plate and screws
-in the Z detail.
 
 ## What comes from the design
 
@@ -112,20 +137,50 @@ strain relief are omitted.
 
 ## Rear-left cabinet
 
-The 400 × 400 × 200 mm cabinet sits on the rear face (+Y) at the machine's
+The 400 mm high × 300 mm wide × 200 mm deep cabinet sits on the rear face (+Y) at the machine's
 left corner, 350 mm above the floor. It appears on the right when viewed
 from behind. The 2 mm sheet metal layout includes a rear-facing door with
 two simplified hinges and a latch. The hardware projects beyond the 200 mm
 depth. Rotate the door, latch and moving hinge leaves together about the
-vertical axis at X = −401, Y = 1209 mm to inspect the swing.
+vertical axis at X = −501, Y = 1209 mm to inspect the swing.
 
 Two vertical [flat bars](Parts/Cabinet_Mount_Bar.stp) measure 482 × 40 × 6 mm
 each and contact the rear cross member and diagonal brace for welding.
-Four M8 × 20 bolts pass through Ø9 mm holes on 300 × 340 mm centres.
+Four M8 × 20 bolts pass through Ø9 mm holes on 220 × 340 mm centres.
 Hole centres are 30 and 370 mm from the bottom of each bar. Welds and
 internal latch details are omitted. Verify load capacity before fabrication.
 
 ![Cabinet viewed from the table with both mounting bars visible](Cabinet_Mount.png)
+
+[Open the cabinet separately](Parts/Control_Cabinet.FCStd) to inspect the
+interior with the door hidden. In the full model hide CabinetDoor, DoorLatch,
+LatchLever and both DoorHinge leaves. The bottom opening (200 × 60 mm) and
+removable panel (260 × 360 × 2 mm) are estimates from the photograph.
+
+![Rear view of the cabinet with the door hidden](Cabinet_Interior.png)
+
+The project [controller notes](../README.md) and the photograph suggest
+the following layout. Dimensions are width × height × depth in mm viewed
+through the open rear door.
+
+| Location | Modelled component | Basis |
+| --- | --- | --- |
+| Top | Four TB6600 drivers, 36 × 96 × 71 each | [Reference housing drawing, p. 4](https://www.handsontec.com/dataspecs/motor_fan/57BYGH56-Stepper%20Motor-Kit-A.pdf#page=4), mounted edge-on |
+| Middle | Three 36 × 170 × 98 supplies and one 42 × 170 × 98 supply | Estimated cases and vent patterns, unknown ratings |
+| Inside left wall | Two 12-way connector strips, 20 × 120 × 22 each | Estimated 10 mm pitch and 6 mm gap |
+| Bottom | Arduino Uno G-code controller with CNC Shield V3.0 and A4988 carriers | [Uno board footprint](https://docs.arduino.cc/retired/boards/arduino-uno-rev3-with-long-pins/) of 68.6 × 53.4, estimated stack |
+
+The red board is the CNC Shield V3.0 on the Arduino Uno. The model shows
+four populated sockets as a layout assumption. The [A4988 carrier reference](https://www.pololu.com/product/2980/specs)
+gives a 15.24 × 20.32 mm footprint. Carrier colour and component placement
+are illustrative. The four external TB6600 units are separate parts.
+The layout does not specify which drivers control each axis.
+
+![G-code controller detail with four assumed carriers](Controller_Detail.png)
+
+Power supply models remain unidentified. Wiring, connectors,
+internal fastenings and drill patterns are omitted or simplified. Verify
+dimensions against the hardware before drilling the panel.
 
 ## Gantry bearing plates
 

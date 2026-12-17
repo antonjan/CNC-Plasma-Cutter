@@ -10,6 +10,13 @@ parts = out/'Parts'
 parts.mkdir(exist_ok=True)
 library = {}
 def save(doc, path):
+    if path.name in ('Control_Cabinet','CNC_Machine','Cable_Boom'):
+        for obj in doc.Objects:
+            obj.Visibility = True
+        if path.name == 'Control_Cabinet':
+            for obj in doc.MetalCabinet.Group:
+                if obj.Name.startswith(('DoorHinge','CabinetDoor','DoorLatch','LatchLever')):
+                    obj.Visibility = False
     doc.recompute()
     doc.saveAs(str(path.with_suffix('.FCStd')))
     App.closeDocument(doc.Name)
@@ -431,9 +438,9 @@ bar.exportStep(str(parts/'Cabinet_Mount_Bar.stp'))
 bar_check = Part.read(str(parts/'Cabinet_Mount_Bar.stp'))
 assert bar_check.isValid() and abs(bar_check.Volume-bar.Volume)<1e-5
 
-body = Part.makeBox(400,198,400,V(-806,1006,350))
-body = body.cut(Part.makeBox(396,197,396,V(-804,1008,352)))
-for x in (-756,-456):
+body = Part.makeBox(300,198,400,V(-806,1006,350))
+body = body.cut(Part.makeBox(296,197,396,V(-804,1008,352)))
+for x in (-766,-546):
     add('CabinetMountBar',bar.translated(V(x-20,1000,350)),'Cabinet_Mount_Bar.stp')
     for z in (380,720):
         body = body.cut(Part.makeCylinder(4.5,4,V(x,1005,z),Y))
@@ -443,26 +450,94 @@ for x in (-756,-456):
         vertices = [V(x,1000,z)+R(Y,a).multVec(X*7.50555) for a in range(0,360,60)]
         nut = Part.Face(Part.makePolygon(vertices+[vertices[0]])).extrude(-Y*6.5)
         add('MountNut',nut.cut(Part.makeCylinder(4.1,8,V(x,993,z),Y)))
+# Estimated bottom cable entry visible in the photo.
+body = body.cut(Part.makeBox(200,60,4,V(-756,1076,349)))
 add('CabinetBody',body,'2 mm sheet metal')
-box('CabinetDoor',(-606,1205,550),398,2,398)
+box('CabinetDoor',(-656,1205,550),298,2,398)
 shaft('DoorLatch',(-770,1211,550),Y,10,13)
 box('LatchLever',(-770,1218,535),10,4,40)
 # Each hinge has a fixed lower leaf and a moving upper leaf.
 for z in (415,685):
     for moving in (False,True):
         base = z if moving else z-20
-        leaf = (Part.makeBox(26,3,20,V(-427,1206,base)) if moving else
-                Part.makeBox(5,23,20,V(-406,1186,base)))
-        knuckle = Part.makeCylinder(5,20,V(-401,1209,base))
+        leaf = (Part.makeBox(26,3,20,V(-527,1206,base)) if moving else
+                Part.makeBox(5,23,20,V(-506,1186,base)))
+        knuckle = Part.makeCylinder(5,20,V(-501,1209,base))
         add('DoorHinge' if moving else 'BodyHinge',leaf.fuse(knuckle).removeSplitter())
 for obj in assembly.Group:
     for other in d.Objects:
         if other.TypeId == 'Part::Feature' and obj.Name != other.Name and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
             assert obj.Shape.common(other.Shape).Volume < 1e-6, (obj.Name,other.Name)
-# Rear-right plasma shelf. +Y is the rear, with controls facing the operator.
+# Approximate component layout from the open cabinet photo.
+# Positive X appears on the left when looking into the rear door.
+group('CabinetInterior')
+box('PanelBackplate',(-656,1021,550),260,2,360)
+for x in (-776,-536):
+    for z in (390,710):
+        shaft('PanelSpacer',(x,1014,z),Y,12,5)
+# TB6600 reference envelope mounted edge-on, terminals facing the door.
+for x in (-583,-630,-677,-724):
+    box('DriverFoot',(x,1024,672),36,4,96)
+    box('TB6600Driver',(x,1052.5,672),36,53,88)
+    box('DriverTerminal',(x+11,1086,672),12,14,80)
+    for j in range(12):
+        shaft('DriverContact',(x+11,1093.5,639+6*j),Y,1,2)
+# Four vertical supply envelopes. Reuse each perforation pattern.
+def vent_cover(width,round_holes):
+    cover = Part.makeBox(width,1,158,V(-width/2,0,0))
+    holes = []
+    for row in range(15):
+        for col in range(3+int(round_holes)):
+            c = V(10*(col-1)-5*int(round_holes),-1,9+10*row)
+            if round_holes:
+                hole = Part.makeCylinder(3.4,3,c,Y)
+            else:
+                pts = [c+R(Y,a).multVec(Z*4.6) for a in range(0,360,60)]
+                hole = Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(Y*3)
+            holes.append(hole)
+    return cover.cut(holes)
+for width,centres in [(36,(-582,-634,-686)),(42,(-747,))]:
+    grille = vent_cover(width,width==42)
+    for x in centres:
+        # Solid internal volume set back from the vent openings.
+        box('SupplyCore',(x,1069,526),width-2,94,158)
+        for side in signs:
+            box('SupplyWall',(x+side*(width-1)/2,1070.5,526),1,97,158)
+        add('SupplyGrille',grille.translated(V(x,1119,447)),'Photo estimate, ratings unknown')
+        box('SupplyTerminal',(x,1070,611),width-4,96,12)
+# Inside left wall as viewed from the rear. Two 12-way connector strips with a 6 mm gap at the centre.
+for base in (424,550):
+    box('TerminalStrip12Way',(-518,1080,base+60),20,20,120)
+    for j in range(12):
+        for y in (1075,1085):
+            shaft('TerminalScrew',(-529,y,base+5+10*j),-X,2,3)
+# G-code controller. Four populated sockets assumed for the layout.
+box('ControllerMount',(-666,1025,407),86,6,62)
+box('ArduinoUno',(-666,1029,407),68.6,2,53.4)
+for z in (386,428):
+    box('ShieldHeader',(-666,1036,z),62,12,4)
+box('CNCShieldV3_0',(-666,1043,407),68.6,2,53.4)
+# Reference A4988 footprint, two socket rows, IC and trimmer.
+for x in (-690,-674,-658,-642):
+    for side in signs:
+        box('CarrierSocket',(x+side*6.35,1048,413),2.54,8,20.32)
+    box('A4988Carrier',(x,1052.8,413),15.24,1.6,20.32)
+    box('DriverIC',(x,1054.35,415),5,1.5,5)
+    shaft('CurrentTrimmer',(x,1055,407),Y,2.8,2)
+    box('MotorHeader',(x,1048,398),10.16,8,2.54)
+box('ControllerTerminal',(-636,1050,390),7,12,12)
+for obj in assembly.Group:
+    for other in d.MetalCabinet.Group+assembly.Group:
+        if obj!=other and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
+            assert obj.Shape.common(other.Shape).Volume < 1e-6,(obj.Name,other.Name)
+save_detail('Control_Cabinet',[d.MetalCabinet,d.CabinetInterior])
+# Rear-right plasma shelf. The long edge runs along the rear frame. Controls face -X.
 group('PlasmaMount')
 deck_width,deck_depth,deck_thickness = 360,520,4
-deck_x,deck_y,deck_z = 806-deck_width/2,1032,350
+deck_x,deck_y,deck_z = 806-deck_depth/2,1032,350
+# Rotate the existing plate and cutter together about the vertical axis.
+# Local +Y points out of the control panel and maps to machine -X.
+turn = App.Placement(V(deck_x+deck_depth/2,deck_y+deck_width/2,0),R(Z,90))
 deck = Part.makeBox(deck_width,deck_depth,deck_thickness)
 for side in signs:
     x = deck_width/2 + side*(deck_width/2-58)
@@ -477,42 +552,46 @@ assert plate_check.isValid() and abs(plate_check.Volume-deck.Volume)<1e-4
 part_doc = App.newDocument('PlasmaBase')
 part_doc.addObject('Part::Feature','Plasma_Base_Plate').Shape = deck
 save(part_doc,parts/'Plasma_Base_Plate')
-add('PlasmaBasePlate',deck.translated(V(deck_x-deck_width/2,deck_y,deck_z-deck_thickness)),
+mounted_deck = deck.copy()
+mounted_deck.Placement = turn.multiply(App.Placement(V(-deck_width/2,0,deck_z-deck_thickness),R()))
+add('PlasmaBasePlate',mounted_deck,
     'Plasma_Base_Plate.stp')
 for side in signs:
-    x = deck_x + side*(deck_width/2-16)
+    x = deck_x + side*(deck_depth/2-16)
     tube('ShelfUpright',(x,1016,130),(x,1016,832))
     tube('ShelfArm',(x,deck_y,deck_z-deck_thickness-16),
-         (x,deck_y+deck_depth,deck_z-deck_thickness-16))
+         (x,deck_y+deck_width,deck_z-deck_thickness-16))
     corner = V(x-3,deck_y,deck_z-deck_thickness-32)
-    outline = [corner,corner+Y*(deck_depth-100),corner-Z*170,corner]
+    outline = [corner,corner+Y*(deck_width-100),corner-Z*170,corner]
     add('ShelfGusset',Part.Face(Part.makePolygon(outline)).extrude(X*6),'6 mm steel')
 
 # Photo-based fit model only. Dimensions exclude leads, fittings and handle.
 group('CUT40CT')
 case_w,case_d,case_h = 200,420,280
-front_y = deck_y+deck_depth-30
+front_y = deck_depth-30
 rear_y = front_y-case_d
 base_z = deck_z+12
 mid_y = (front_y+rear_y)/2
-case = Part.makeBox(case_w,case_d-12,case_h,V(deck_x-case_w/2,rear_y,base_z))
+case = Part.makeBox(case_w,case_d-12,case_h,V(-case_w/2,rear_y,base_z))
 case = case.makeFillet(8,[e for e in case.Edges if e.Length==case_d-12])
 add('CutterCase',case,'MAC AFRIC CUT 40CT, illustrative enclosure')
-panel = Part.makeBox(case_w,12,case_h,V(deck_x-case_w/2,front_y-12,base_z))
+panel = Part.makeBox(case_w,12,case_h,V(-case_w/2,front_y-12,base_z))
 add('CutterPanel',panel.makeFillet(8,[e for e in panel.Edges if e.Length==12]))
 for side in signs:
     for y in (rear_y+25,front_y-25):
-        box('CutterFoot',(deck_x+side*(case_w/2-25),y,deck_z+6),32,38,12)
-    shaft('CutterDial',(deck_x+side*46,front_y+9,base_z+203),Y,18,17)
-    shaft('CutterIndicator',(deck_x+side*13,front_y+2,base_z+243),Y,4,5)
-    shaft('CutterSocket',(deck_x+side*56,front_y+14,base_z+28),Y,28,18)
+        box('CutterFoot',(side*(case_w/2-25),y,deck_z+6),32,38,12)
+    shaft('CutterDial',(side*46,front_y+9,base_z+203),Y,18,17)
+    shaft('CutterIndicator',(side*13,front_y+2,base_z+243),Y,4,5)
+    shaft('CutterSocket',(side*56,front_y+14,base_z+28),Y,28,18)
     for row in range(8):
-        box('CutterGrille',(deck_x+side*44,front_y+2,base_z+67+10*row),68,4,4)
+        box('CutterGrille',(side*44,front_y+2,base_z+67+10*row),68,4,4)
     for row in range(12):
-        box('CutterLouvre',(deck_x+side*(case_w/2+1),front_y-120,base_z+55+10*row),2,90,4)
-    box('CutterHandleEnd',(deck_x,mid_y+side*68,base_z+case_h+17),26,16,34)
-box('CutterHandle',(deck_x,mid_y,base_z+case_h+42),26,152,16)
-shaft('CutterTriggerSocket',(deck_x,front_y+5,base_z+28),Y,10,10,7)
+        box('CutterLouvre',(side*(case_w/2+1),front_y-120,base_z+55+10*row),2,90,4)
+    box('CutterHandleEnd',(0,mid_y+side*68,base_z+case_h+17),26,16,34)
+box('CutterHandle',(0,mid_y,base_z+case_h+42),26,152,16)
+shaft('CutterTriggerSocket',(0,front_y+5,base_z+28),Y,10,10,7)
+for component in d.CUT40CT.Group:
+    component.Placement = turn.multiply(component.Placement)
 for obj in d.PlasmaMount.Group+d.CUT40CT.Group:
     for other in d.Objects:
         if other.TypeId=='Part::Feature' and other!=obj and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
@@ -633,6 +712,158 @@ for obj in assembly.Group:
         if obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
             assert obj.Shape.common(other.Shape).Volume < 1e-5, (obj.Name,other.Name)
     checked.append(obj)
+
+# Rear-right service boom. Model one common lead/hose envelope, in mm.
+group('ServiceBoom')
+mast = V(786,1212,0)
+arm_z = 2950
+tube('BoomMast',mast+350*Z,mast+(arm_z-20)*Z,40)
+for height in (520,760):
+    tube('BoomStandOff',(786,1032,height),(786,1192,height))
+feed = V(700,1268,0)
+span = feed.Length
+along = -feed/span
+across = Z.cross(along)
+offset = (mast-feed).dot(across)
+start = (mast-feed).dot(along)-35
+def boom_point(distance,side,height):
+    return feed+distance*along+side*across+height*Z
+
+beam = Part.makeBox(span+30-start,40,40).cut(Part.makeBox(span+32-start,36,36,V(-1,2,2)))
+beam.Placement = App.Placement(boom_point(start,offset-20,arm_z-20),R(X,along))
+add('OverheadArm',beam,'40 mm square tube, 2 mm wall')
+# Knee plate cut to the mast face in plan.
+a = boom_point(start+35,offset-3,arm_z-20)
+outline = [a,a+along*400,a-Z*370,a]
+knee = Part.Face(Part.makePolygon(outline)).extrude(across*6)
+add('BoomKnee',knee.cut(Part.makeBox(40,40,arm_z,V(766,1192,0))),'6 mm gusset')
+
+# Short feed for a 5 m sleeved lead. A suspended roller changes height
+# as the lead slides over it. The balancer is a schematic envelope.
+from math import sin, atan2, cos, hypot, pi
+lead_length, tail = 5000, 700
+radius = 120
+inlet = V(100,1268,1470)
+direction = V(-100,-1268,0)
+run = direction.Length-2*radius
+direction.normalize()
+normal = Z.cross(direction)
+# Rear eye and support rail.
+tube('FeedRail',(80,1212,1420),(766,1212,1420),25)
+shaft('FeedEye',(100,1268,1420),Z,18,24,18)
+eye = assembly.Group[-1]
+eye.Shape = eye.Shape.fuse(Part.makeBox(12,24,8,V(94,1224.5,1416)))
+
+def lead_geometry(x,y,h):
+    # Circular shoulders and common tangent from rear eye to roller.
+    slope = atan2(h-inlet.z,run)
+    q = V(x,y-41.5,0)
+    w = q.Length
+    v = h-90-(back_top+50)
+    assert v>2*radius
+    lo,hi = 0,pi/2
+    for _ in range(40):
+        angle = (lo+hi)/2
+        if (w-2*radius)*cos(angle)+2*radius > v*sin(angle):
+            lo = angle
+        else:
+            hi = angle
+    if w==0:
+        angle = 0
+    straight = hypot(w-2*radius*(1-cos(angle)),v-2*radius*sin(angle))
+    length = (68+radius*pi/2+inlet.z-510+radius*pi+hypot(run,h-inlet.z)
+              +90+2*radius*angle+straight)
+    return length,slope,angle,straight
+
+def roller_height(x,y):
+    low,high = 1781,arm_z-280
+    for _ in range(40):
+        h = (low+high)/2
+        if lead_geometry(x,y,h)[0]+tail < lead_length:
+            low = h
+        else:
+            high = h
+    assert abs(lead_geometry(x,y,h)[0]+tail-lead_length)<.001
+    return h
+
+for x,y in [(0,41.5)]+[(i,j) for i in (-806,806) for j in (-1000,1000)]:
+    print('Roller height',x,y,roller_height(x,y))
+height = roller_height(cx,bridge)
+_,slope,angle,straight = lead_geometry(cx,bridge,height)
+hub = -direction*radius+Z*height
+anchor = hub+normal*36
+shaft('LoopGuide',hub,normal,40,108,8)
+shaft('LoopPin',hub+normal*10,normal,64,8)
+lug_shape = Part.makeBox(10,32,46)
+lug_shape.Placement = App.Placement(anchor-5*normal+16*direction-16*Z,R(X,normal))
+add('GuideHanger',lug_shape)
+lug = assembly.Group[-1]
+lug.Shape = lug.Shape.cut(Part.makeCylinder(8,60,hub,normal))
+box('BoomPlate',(110,anchor.y,arm_z-25),224,94,10)
+top = V(anchor.x,anchor.y,arm_z-30)
+box('BoomBalancer',top-Z*55,90,90,110)
+shaft('BoomCord',(top-Z*110+anchor+Z*30)/2,Z,arm_z-170-height,2)
+# A slotted saddle seats over the top of the 5 mm Z plate.
+saddle = Part.makeBox(46,36,64,V(cx-23,bridge-59.5,back_top-14))
+saddle = saddle.cut(Part.makeBox(48,5,15,V(cx-24,bridge-44,back_top-15)))
+saddle = saddle.cut(Part.makeCylinder(13,52,V(cx,bridge-41.5,back_top)))
+add('ZLeadSaddle',saddle)
+
+group('TorchLeadRoute')
+def jacket(edges):
+    path = Part.Wire(edges)
+    e = edges[0]
+    section = Part.Wire([Part.makeCircle(12,e.valueAt(e.FirstParameter),e.tangentAt(e.FirstParameter))])
+    return path.makePipeShell([section],True,True)
+
+edges = []
+point = V(288,1268,390)
+def line(end):
+    global point
+    edges.append(Part.makeLine(point,end))
+    point = end
+def bend(u,v):
+    global point
+    end = point+120*(u+v)
+    mid = point+120*(v+(u-v)/2**.5)
+    edges.append(Part.Arc(point,mid,end).toShape())
+    point = end
+line(V(220,1268,390))
+bend(-X,Z)
+line(inlet)
+def arc(centre,start_dir,end_dir):
+    mid = start_dir+end_dir
+    mid.normalize()
+    global point
+    point = centre+radius*end_dir
+    edges.append(Part.Arc(centre+radius*start_dir,centre+radius*mid,point).toShape())
+radial = Z*cos(slope)-direction*sin(slope)
+arc(inlet+direction*radius,-direction,radial)
+line(hub+radius*radial)
+arc(hub,radial,direction)
+add('TorchLeadFeed',jacket(edges),'24 mm sleeved lead, 5 m including torch end')
+feed_length = sum(e.Length for e in edges)
+edges = []
+line(point-Z*90)
+outward = V(cx,bridge-41.5,0)
+if outward.Length:
+    outward.normalize()
+    turn = outward*cos(angle)+Z*sin(angle)
+    arc(point+radius*outward,-outward,-turn)
+    line(point+straight*(outward*sin(angle)-Z*cos(angle)))
+    arc(point-radius*turn,turn,outward)
+else:
+    line(point-straight*Z)
+assert (point-V(cx,bridge-41.5,back_top+50)).Length<.001
+add('TorchLeadDrop',jacket(edges),'700 mm reserved beyond saddle for torch and Z travel')
+assert abs(feed_length+sum(e.Length for e in edges)+tail-lead_length)<.001
+for item in d.ServiceBoom.Group+d.TorchLeadRoute.Group:
+    assert item.Shape.isValid() and len(item.Shape.Solids)==1,item.Name
+    for other in d.Objects:
+        if other.TypeId=='Part::Feature' and other!=item and item.Shape.BoundBox.intersect(other.Shape.BoundBox):
+            assert item.Shape.common(other.Shape).Volume < 1e-4,(item.Name,other.Name)
+save_detail('Cable_Boom',[d.ServiceBoom,d.TorchLeadRoute])
+
 d.recompute()
 shapes = [o.Shape for o in d.Objects if o.TypeId=='Part::Feature']
 assert all(s.isValid() and len(s.Solids)==1 for s in shapes)
