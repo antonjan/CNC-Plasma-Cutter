@@ -242,16 +242,43 @@ for plate_obj in d.Objects:
         for part in d.Objects:
             if part.TypeId == "Part::Feature" and part.Name != plate_obj.Name and plate_obj.Shape.BoundBox.intersect(part.Shape.BoundBox):
                 assert plate_obj.Shape.common(part.Shape).Volume < 1e-6, part.Name
-# Rear-left cabinet, opening toward -X. The door fits within the 200 mm depth.
+# Rear face is +Y. Flat bars bear on the rear frame and diagonal brace.
 group('MetalCabinet')
-envelope = Part.makeBox(200,400,400,V(-1006,600,350))
-for obj in d.Objects:
-    if obj.TypeId == 'Part::Feature' and envelope.BoundBox.intersect(obj.Shape.BoundBox):
-        assert envelope.common(obj.Shape).Volume < 1e-6, obj.Name
-body = Part.makeBox(198,400,400,V(-1004,600,350))
-cavity = Part.makeBox(197,396,396,V(-1005,602,352))
-add('CabinetBody',body.cut(cavity),'2 mm sheet metal')
-box('CabinetDoor',(-1005,800,550),2,398,398)
+bar = Part.makeBox(40,6,482)
+for z in (30,370):
+    bar = bar.cut(Part.makeCylinder(4.5,8,V(20,-1,z),Y))
+bar.exportStep(str(parts/'Cabinet_Mount_Bar.stp'))
+bar_check = Part.read(str(parts/'Cabinet_Mount_Bar.stp'))
+assert bar_check.isValid() and abs(bar_check.Volume-bar.Volume)<1e-5
+
+body = Part.makeBox(400,198,400,V(-806,1006,350))
+body = body.cut(Part.makeBox(396,197,396,V(-804,1008,352)))
+for x in (-756,-456):
+    add('CabinetMountBar',bar.translated(V(x-20,1000,350)),'Cabinet_Mount_Bar.stp')
+    for z in (380,720):
+        body = body.cut(Part.makeCylinder(4.5,4,V(x,1005,z),Y))
+        # Simplified M8 x 20 mounting hardware with heads inside the cabinet.
+        shaft('MountBolt',(x,998,z),Y,20,4)
+        shaft('MountHead',(x,1012,z),Y,8,6.5)
+        vertices = [V(x,1000,z)+R(Y,a).multVec(X*7.50555) for a in range(0,360,60)]
+        nut = Part.Face(Part.makePolygon(vertices+[vertices[0]])).extrude(-Y*6.5)
+        add('MountNut',nut.cut(Part.makeCylinder(4.1,8,V(x,993,z),Y)))
+add('CabinetBody',body,'2 mm sheet metal')
+box('CabinetDoor',(-606,1205,550),398,2,398)
+shaft('DoorLatch',(-770,1211,550),Y,10,13)
+box('LatchLever',(-770,1218,535),10,4,40)
+# Each hinge has a fixed lower leaf and a moving upper leaf.
+for z in (415,685):
+    for moving in (False,True):
+        base = z if moving else z-20
+        leaf = (Part.makeBox(26,3,20,V(-427,1206,base)) if moving else
+                Part.makeBox(5,23,20,V(-406,1186,base)))
+        knuckle = Part.makeCylinder(5,20,V(-401,1209,base))
+        add('DoorHinge' if moving else 'BodyHinge',leaf.fuse(knuckle).removeSplitter())
+for obj in assembly.Group:
+    for other in d.Objects:
+        if other.TypeId == 'Part::Feature' and obj.Name != other.Name and obj.Shape.BoundBox.intersect(other.Shape.BoundBox):
+            assert obj.Shape.common(other.Shape).Volume < 1e-6, (obj.Name,other.Name)
 d.recompute()
 shapes = [o.Shape for o in d.Objects if o.TypeId=='Part::Feature']
 assert all(s.isValid() and len(s.Solids)==1 for s in shapes)

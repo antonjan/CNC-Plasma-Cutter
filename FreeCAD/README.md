@@ -21,11 +21,20 @@ without the FreeCAD groups.
 
 ## Rear-left cabinet
 
-The cabinet sits against the outside of the left rear leg, flush with the
-rear edge (+Y). Its 400 mm wide × 400 mm high face opens toward the left
-(−X). Overall depth is 200 mm including the door. The layout assumes 2 mm
-sheet metal and 350 mm floor clearance. Hinges, latch and mounting hardware
-are omitted.
+The 400 × 400 × 200 mm cabinet sits on the rear face (+Y) at the machine's
+left corner, 350 mm above the floor. It appears on the right when viewed
+from behind. The 2 mm sheet metal layout includes a rear-facing door with
+two simplified hinges and a latch. The hardware projects beyond the 200 mm
+depth. Rotate the door, latch and moving hinge leaves together about the
+vertical axis at X = −401, Y = 1209 mm to inspect the swing.
+
+Two vertical [flat bars](Parts/Cabinet_Mount_Bar.stp) measure 482 × 40 × 6 mm
+each and contact the rear cross member and diagonal brace for welding.
+Four M8 × 20 bolts pass through Ø9 mm holes on 300 × 340 mm centres.
+Hole centres are 30 and 370 mm from the bottom of each bar. Welds and
+internal latch details are omitted. Verify load capacity before fabrication.
+
+![Cabinet viewed from the table with both mounting bars visible](Cabinet_Mount.png)
 
 ## Gantry bearing plates
 
