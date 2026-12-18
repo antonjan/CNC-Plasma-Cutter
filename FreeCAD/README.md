@@ -14,7 +14,13 @@ replaceable mild steel slats at 740 mm above the floor. The 1,500 mm span
 and 1,900 mm distance between the first and last slat centres describe
 sheet support. Cutting travel depends on the machine stops and torch offset.
 
-![Slat bed with one slat raised in the detail view](Slat_Bed.png)
+Each slat has 50 complete triangular teeth on a 30 mm pitch. Both flanks
+are 45° so the included tip angle is 90°. The 15 mm rise leaves 35 mm
+of steel below the valleys. The [full-size DXF](Parts/Bed_Slat.dxf) is a
+closed contour in millimetres with no kerf compensation. Actual corner
+radii depend on the cutting process.
+
+![Sawtooth slat bed and front view of a slat end](Slat_Bed.png)
 
 | Part | Quantity | Dimensions in mm |
 | --- | ---: | --- |

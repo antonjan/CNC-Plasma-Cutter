@@ -952,7 +952,24 @@ comb = comb.cut(slots)
 for x in (-725,0,725):
     add('BedComb',comb.translated(V(x,0,0)),'Bed_Comb.stp')
 group('BedSlats')
-slat = Part.makeBox(1500,3,50,V(-750,-1.5,bed_top-50))
+# 45 degree flanks give a 90 degree included angle at every tip.
+tooth_pitch = 30
+rise = tooth_pitch/2
+profile = [V(-750,-1.5,bed_top-50)]
+for i in range(101):
+    profile.append(V(-750+i*rise,-1.5,bed_top if i%2 else bed_top-rise))
+profile.extend([V(750,-1.5,bed_top-50),profile[0]])
+# Closed 1:1 side profile in millimetres, without kerf compensation.
+outline = [(0,'SECTION'),(2,'HEADER'),(9,'$ACADVER'),(1,'AC1015'),
+           (9,'$INSUNITS'),(70,4),(0,'ENDSEC'),(0,'SECTION'),(2,'ENTITIES'),
+           (0,'LWPOLYLINE'),(100,'AcDbEntity'),(8,0),(100,'AcDbPolyline'),
+           (90,len(profile)-1),(70,1)]
+for pt in profile[:-1]:
+    outline.extend([(10,pt.x+750),(20,pt.z-bed_top+50)])
+outline.extend([(0,'ENDSEC'),(0,'EOF')])
+(parts/'Bed_Slat.dxf').write_text(''.join(f'{k}\n{v}\n' for k,v in outline))
+slat = Part.Face(Part.makePolygon(profile)).extrude(Y*3)
+assert abs(slat.Volume-1500*3*(50-rise/2))<1e-5
 for y in stations:
     add('BedSlat',slat.translated(V(0,y,0)),'Bed_Slat.stp')
 bed_items = d.SlatBedFrame.Group+d.BedSlats.Group
