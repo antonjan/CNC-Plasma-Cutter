@@ -10,9 +10,10 @@ parts = out/'Parts'
 parts.mkdir(exist_ok=True)
 library = {}
 def save(doc, path):
-    if path.name in ('Control_Cabinet','CNC_Machine','Cable_Boom','Slat_Bed','Torch_Mount','Z_Torch_Slide'):
+    if path.name in ('Control_Cabinet','CNC_Machine','Cable_Boom','Slat_Bed','Torch_Mount','Z_Torch_Slide','Carriage_Bearings','Boom_Articulation'):
         for obj in doc.Objects:
-            obj.Visibility = True
+            if obj.TypeId in ("Part::Feature","App::Part","App::DocumentObjectGroup"):
+                obj.Visibility = True
         if path.name == 'Control_Cabinet':
             for obj in doc.MetalCabinet.Group:
                 if obj.Name.startswith(('DoorHinge','CabinetDoor','DoorLatch','LatchLever')):
@@ -325,6 +326,31 @@ for j in signs:
         axle_nut(p-inward*16.1,inward)
         axle_nut(p+inward*32.1,inward)
 plate('Rotor_Arm_Connector_Plate',(cx,bridge,upper+35),R(X,90))
+# Four slotted connector seats over the upper arms. The 3 mm space
+# between the tubes and rail must stay clear of nuts and bolt ends.
+for arm in list(d.Carriage.Group):
+    if not arm.Name.startswith('CarriageArm'):
+        continue
+    c = arm.Shape.BoundBox.Center
+    if c.z<centre:
+        continue
+    for side in signs:
+        seat = V(cx+50*side,c.y,c.z+8)
+        arm.Shape = arm.Shape.cut(Part.makeCylinder(3.3,4,seat-3*Z,Z))
+        insert = Part.makeBox(22,11.5,11.5,seat-V(11,5.75,13.5))
+        add('ArmInsert',insert.cut(Part.makeCylinder(3,14,seat-14*Z,Z)),
+            'Tapped M6, nominal thread envelope. Insert before installing axles.')
+        shaft('LinkWasher',seat+3.8*Z,Z,1.6,8,3.2)
+        shaft('LinkScrew',seat-3.4*Z,Z,16,3)
+        head = Part.makeCylinder(5,6,seat+4.6*Z,Z)
+        hexagon = [seat+7.6*Z+R(Z,a).multVec(X*(5/3**.5)) for a in range(0,360,60)]
+        recess = Part.Face(Part.makePolygon(hexagon+[hexagon[0]])).extrude(4*Z)
+        add('LinkSocket',head.cut(recess))
+for part in d.Carriage.Group:
+    if part.Name.startswith(('ArmInsert','LinkWasher','LinkScrew','LinkSocket')):
+        for obj in d.Objects:
+            if obj.TypeId=='Part::Feature' and obj!=part and obj.Shape.BoundBox.intersect(part.Shape.BoundBox):
+                assert obj.Shape.common(part.Shape).Volume<1e-5,(part.Name,obj.Name)
 shaft('DriveNut',(cx,bridge,lead),X,40,8,4)
 box('NutSupport',(cx,bridge,upper+41.6051),40,20,7.2102)
 
@@ -787,50 +813,114 @@ for obj in assembly.Group:
 # Rear-right service boom. Model one common lead/hose envelope, in mm.
 group('ServiceBoom')
 mast = V(786,1212,0)
-arm_z = 2950
-tube('BoomMast',mast+350*Z,mast+(arm_z-20)*Z,40)
+arm_z = 3100
+tube('BoomMast',mast+350*Z,mast+3168*Z,40)
 for height in (520,760):
     tube('BoomStandOff',(786,1032,height),(786,1192,height))
-feed = V(700,1268,0)
-span = feed.Length
-along = -feed/span
-across = Z.cross(along)
-offset = (mast-feed).dot(across)
-start = (mast-feed).dot(along)-35
-def boom_point(distance,side,height):
-    return feed+distance*along+side*across+height*Z
+# Vertical pivots, mounted upright at the mast and inverted at the elbow.
+from math import acos, atan2, cos, sin, pi
+first_span,second_span = 900,850
+tip = V(100,1268,0)
+tip = tip*(120/tip.Length)
+reach = tip-mast
+azimuth = atan2(reach.y,reach.x)+acos((reach.Length**2+first_span**2-second_span**2)/(2*first_span*reach.Length))
+first_dir = V(cos(azimuth),sin(azimuth),0)
+elbow = mast+first_span*first_dir
+second_dir = (tip-elbow)/second_span
+assert abs(second_dir.Length-1)<1e-8
+upper_z = 3236
+# Assign each component to the rigid link that carries it.
+fixed_link,inner_link,outer_link = [],[],[]
+def pivot(at,axis,carrier,moving):
+    begin = len(d.ServiceBoom.Group)
+    shaft('PivotPad',at-5*axis,axis,10,45)
+    shaft('PivotShoulder',at+5*axis,axis,10,14)
+    shaft('PivotSpindle',at+58*axis,axis,96,10)
+    shaft('PivotThread',at+117*axis,axis,22,10)
+    shaft('RaceSpacer',at+58*axis,axis,72,14,10.1)
+    shaft('PivotWasher',at+108*axis,axis,4,14,10.2)
+    p = at+110*axis
+    corners = [p+R(axis,a).multVec(X*(30/3**.5)) for a in range(0,360,60)]
+    nut = Part.Face(Part.makePolygon(corners+[corners[0]])).extrude(axis*16)
+    add('PivotLocknut',nut.cut(Part.makeCylinder(10.1,18,p-axis,axis)),'M20 retainer, thread simplified')
+    carrier.extend(d.ServiceBoom.Group[begin:])
+    begin = len(d.ServiceBoom.Group)
+    body = Part.makeCylinder(30,96,at+10*axis,axis).cut(Part.makeCylinder(18,100,at+8*axis,axis))
+    for station in (16,100):
+        body = body.cut(Part.makeCylinder(21,12,at+(station-6)*axis,axis))
+        shaft('PivotBearing',at+station*axis,axis,12,21,10)
+    add('PivotHousing',body,'60 OD, 36 through, 42 x 12 bearing seats each end')
+    moving.extend(d.ServiceBoom.Group[begin:])
 
-beam = Part.makeBox(span+30-start,40,40).cut(Part.makeBox(span+32-start,36,36,V(-1,2,2)))
-beam.Placement = App.Placement(boom_point(start,offset-20,arm_z-20),R(X,along))
-add('OverheadArm',beam,'40 mm square tube, 2 mm wall')
-# Knee plate cut to the mast face in plan.
-a = boom_point(start+35,offset-3,arm_z-20)
-outline = [a,a+along*400,a-Z*370,a]
-knee = Part.Face(Part.makePolygon(outline)).extrude(across*6)
-add('BoomKnee',knee.cut(Part.makeBox(40,40,arm_z,V(766,1192,0))),'6 mm gusset')
+pivot(mast+3178*Z,Z,fixed_link,inner_link)
+pivot(elbow+3158*Z,-Z,inner_link,outer_link)
+# Cope the root of each tube to its rotating barrel.
+def boom_link(name,centre,vector,length,link):
+    blank = Part.makeBox(length,40,40,V(0,-20,-20)).cut(Part.makeBox(length+2,36,36,V(-1,-18,-18)))
+    blank.Placement = App.Placement(centre,R(Z,atan2(vector.y,vector.x)*180/pi))
+    add(name,blank)
+    item = d.ServiceBoom.Group[-1]
+    item.Shape = item.Shape.cut(Part.makeCylinder(30,60,centre-30*Z,Z))
+    link.append(item)
 
+boom_link('InnerBoom',mast+upper_z*Z,first_dir,first_span+20,inner_link)
+tube('ElbowRiser',elbow+3168*Z,elbow+3216*Z,40)
+riser = d.ServiceBoom.Group[-1]
+riser.Shape = riser.Shape.rotated(elbow,Z,azimuth*180/pi)
+inner_link.append(riser)
+boom_link('OuterBoom',elbow+arm_z*Z,second_dir,second_span+50,outer_link)
 # Short feed for a 5 m sleeved lead. A suspended roller changes height
-# as the lead slides over it. The balancer is a schematic envelope.
+# as the lead slides over it. The balancer is a purchased assembly.
 from math import sin, atan2, cos, hypot, pi
-lead_length, tail = 5000, 700
+lead_length = 5000
 radius = 120
-inlet = V(100,1268,1470)
+inlet = V(100,1268,1250)
 direction = V(-100,-1268,0)
 run = direction.Length-2*radius
 direction.normalize()
 normal = Z.cross(direction)
-# Rear eye and support rail.
-tube('FeedRail',(80,1212,1420),(766,1212,1420),25)
-shaft('FeedEye',(100,1268,1420),Z,18,24,18)
-eye = assembly.Group[-1]
-eye.Shape = eye.Shape.fuse(Part.makeBox(12,24,8,V(94,1224.5,1416)))
+# Shop parts use local hole axes, with smooth nominal bolt shanks.
+def lead_hex(name,p,axis,flat,length,bore=0):
+    u = (X if abs(axis.x)<.8 else Z).cross(axis)
+    u.normalize()
+    pts = [p+R(axis,a).multVec(u*flat/3**.5) for a in range(0,360,60)]
+    hexagon = Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(axis*length)
+    if bore:
+        hexagon = hexagon.cut(Part.makeCylinder(bore,length+2,p-axis,axis))
+    add(name,hexagon)
+def through_bolt(p,axis,size,length,stack):
+    flat = {6:10,8:13,10:17,16:24}[size]
+    shaft('GuideBoltM'+str(size),p+axis*length/2,axis,length,size/2)
+    lead_hex('GuideHead',p,-axis,flat,size*.65)
+    lead_hex('GuideNut',p+axis*stack,axis,flat,size*.8,size/2+.1)
 
+def split_guide(p):
+    # Two identical halves with relieved entries. Split along the bore.
+    stock = Part.makeBox(72,48,22,p-V(36,24,11))
+    stock = stock.cut(Part.makeCylinder(16,24,p-Z*12,Z))
+    stock = stock.makeFillet(5,[e for e in stock.Edges if abs(e.Length-32*pi)<.01])
+    for sign in signs:
+        c = p+X*(sign*27)-24*Y
+        stock = stock.cut(Part.makeCylinder(3.3,50,c-Y,Y))
+        through_bolt(c,Y,6,55,48)
+    for dy in (-24,0):
+        add('SplitFairlead',stock.common(Part.makeBox(74,24,24,p+V(-37,dy,-12))),
+            'Polished split guide, Ø32 through, R5 entries')
+tube('FeedRail',(60,1212,1200),(766,1212,1200),25)
+split_guide(V(100,1268,1200))
+box('FeedWeb',(100,1234.25,1200),20,19.5,20)
+# The return guide sits above the handle exit, on a welded Z arm.
+guide_z = 1390
+exit_x = 174+radius
+tube('LeadArm',(cx+78,bridge-54,1365),(cx+exit_x+10,bridge-54,1365),20)
+tube('LeadReturn',(cx+exit_x,grip_y+24,1365),(cx+exit_x,bridge-64,1365),20)
+split_guide(V(cx+exit_x,grip_y,1365))
 def lead_geometry(x,y,h):
     # Circular shoulders and common tangent from rear eye to roller.
     slope = atan2(h-inlet.z,run)
-    q = V(x,y-41.5,0)
+    q = V(x+exit_x,y-143,0)
     w = q.Length
-    v = h-90-(back_top+50)
+    v = h-90-guide_z
     assert v>2*radius
     lo,hi = 0,pi/2
     for _ in range(40):
@@ -846,8 +936,9 @@ def lead_geometry(x,y,h):
               +90+2*radius*angle+straight)
     return length,slope,angle,straight
 
-def roller_height(x,y):
-    low,high = 1781,arm_z-280
+def roller_height(x,y,z):
+    tail = guide_z-z-radius+radius*pi/2
+    low,high = guide_z+331,arm_z-350
     for _ in range(40):
         h = (low+high)/2
         if lead_geometry(x,y,h)[0]+tail < lead_length:
@@ -857,29 +948,64 @@ def roller_height(x,y):
     assert abs(lead_geometry(x,y,h)[0]+tail-lead_length)<.001
     return h
 
-for x,y in [(0,41.5)]+[(i,j) for i in (-806,806) for j in (-1000,1000)]:
-    print('Roller height',x,y,roller_height(x,y))
-height = roller_height(cx,bridge)
+for x,y in [(-exit_x,143)]+[(i,j) for i in (-806,806) for j in (-1000,1000)]:
+    for z in (810,936):
+        print('Roller height',x,y,z,roller_height(x,y,z))
+height = roller_height(cx,bridge,mount_z)
 _,slope,angle,straight = lead_geometry(cx,bridge,height)
 hub = -direction*radius+Z*height
-anchor = hub+normal*36
-shaft('LoopGuide',hub,normal,40,108,8)
-shaft('LoopPin',hub+normal*10,normal,64,8)
-lug_shape = Part.makeBox(10,32,46)
-lug_shape.Placement = App.Placement(anchor-5*normal+16*direction-16*Z,R(X,normal))
-add('GuideHanger',lug_shape)
-lug = assembly.Group[-1]
-lug.Shape = lug.Shape.cut(Part.makeCylinder(8,60,hub,normal))
-box('BoomPlate',(110,anchor.y,arm_z-25),224,94,10)
-top = V(anchor.x,anchor.y,arm_z-30)
-box('BoomBalancer',top-Z*55,90,90,110)
-shaft('BoomCord',(top-Z*110+anchor+Z*30)/2,Z,arm_z-170-height,2)
-# A slotted saddle seats over the top of the 5 mm Z plate.
-saddle = Part.makeBox(46,36,64,V(cx-23,bridge-59.5,back_top-14))
-saddle = saddle.cut(Part.makeBox(48,5,15,V(cx-24,bridge-44,back_top-15)))
-saddle = saddle.cut(Part.makeCylinder(13,52,V(cx,bridge-41.5,back_top)))
-add('ZLeadSaddle',saddle)
-
+# Flanged sheave. A toroidal cut leaves a 108 mm root radius.
+def wheel_point(t,r):
+    return hub+normal*t+Z*r
+section = [wheel_point(t,r) for t,r in [(-19.5,10.1),(-19.5,130),(-14,130),(-14,122),(14,122),(14,130),(19.5,130),(19.5,10.1),(-19.5,10.1)]]
+edges = [Part.Arc(a,wheel_point(0,108),b).toShape() if i==3 else Part.makeLine(a,b)
+         for i,(a,b) in enumerate(zip(section,section[1:]))]
+wheel = Part.Face(Part.Wire(edges)).revolve(hub,normal,360)
+for a in range(0,360,60):
+    wheel = wheel.cut(Part.makeCylinder(24,42,hub+R(normal,a).multVec(68*Z)-21*normal,normal))
+add('LeadSheave',wheel,'Machined sheave, Ø260 x 39, R14 channel')
+shaft('SheaveBush',hub,normal,40,10,8.1)
+pin = hub+154*Z
+for sign in signs:
+    shaft('SheaveSpacer',hub+sign*24*normal,normal,8,13,8.2)
+    cheek = Part.makeBox(6,40,194)
+    cheek = cheek.makeFillet(8,[e for e in cheek.Edges if abs(e.Length-6)<.01])
+    cheek.Placement = App.Placement(hub+(sign*31-3)*normal+20*direction-20*Z,R(X,normal))
+    for centre,r in [(hub,8.2),(pin,5.3)]:
+        cheek = cheek.cut(Part.makeCylinder(r,80,centre-40*normal,normal))
+    add('SheaveCheek',cheek)
+    shaft('EyeSpacer',pin+sign*17*normal,normal,22,9,5.3)
+through_bolt(hub-34*normal,normal,16,85,68)
+through_bolt(pin-34*normal,normal,10,80,68)
+shaft('CordEye',pin,normal,12,13,5.3)
+ferrule = Part.makeCylinder(5,22,pin,Z).cut(Part.makeCylinder(13,20,pin-10*normal,normal))
+add('CordFerrule',ferrule)
+# Bolt-on purchased spring reel. Interface is provisional pending selection.
+top = V(hub.x,hub.y,arm_z-30)
+reel_start = len(d.ServiceBoom.Group)
+plate = Part.makeBox(160,110,10,top+V(-80,-55,0))
+foot = Part.makeBox(146,100,6,top+V(-73,-50,-6))
+for i in signs:
+    for j in signs:
+        p = top+V(i*62,j*38,0)
+        hole = Part.makeCylinder(4.5,20,p-Z*8,Z)
+        plate,foot = plate.cut(hole),foot.cut(hole)
+        through_bolt(p-Z*6,Z,8,25,16)
+add('ReelPlate',plate)
+add('ReelFoot',foot)
+add('SpringReel',Part.makeCylinder(55,58,top-59*Z-29*Y,Y).cut(foot))
+for sign in signs:
+    shaft('ReelCover',top-Z*59+31*sign*Y,Y,4,50)
+    shaft('ReelHub',top-Z*59+36*sign*Y,Y,6,14)
+cord_start = top-Z*126
+add('ReelOutlet',Part.makeCylinder(8,25,cord_start,Z).cut(d.SpringReel.Shape))
+shaft('ReelCord',(cord_start+pin+22*Z)/2,Z,cord_start.z-pin.z-22,2)
+# Orient the foot bolt rows clear of the radial tube.
+for component in d.ServiceBoom.Group[reel_start:]:
+    component.Shape = component.Shape.rotated(top,Z,atan2(-second_dir.y,-second_dir.x)*180/pi)
+    outer_link.append(component)
+# The suspended block follows the moving tip in the rigid motion study.
+outer_link.extend(d.ServiceBoom.Group[d.ServiceBoom.Group.index(d.LeadSheave):reel_start])
 group('TorchLeadRoute')
 def jacket(edges):
     path = Part.Wire(edges)
@@ -916,7 +1042,7 @@ add('TorchLeadFeed',jacket(edges),'24 mm sleeved lead, 5 m including torch end')
 feed_length = sum(e.Length for e in edges)
 edges = []
 line(point-Z*90)
-outward = V(cx,bridge-41.5,0)
+outward = V(cx+exit_x,grip_y,0)
 if outward.Length:
     outward.normalize()
     turn = outward*cos(angle)+Z*sin(angle)
@@ -925,15 +1051,65 @@ if outward.Length:
     arc(point-radius*turn,turn,outward)
 else:
     line(point-straight*Z)
-assert (point-V(cx,bridge-41.5,back_top+50)).Length<.001
-add('TorchLeadDrop',jacket(edges),'700 mm reserved beyond saddle for torch and Z travel')
-assert abs(feed_length+sum(e.Length for e in edges)+tail-lead_length)<.001
+assert (point-V(cx+exit_x,grip_y,guide_z)).Length<.001
+line(V(cx+exit_x,grip_y,mount_z+radius))
+bend(-Z,-X)
+assert (point-V(cx+174,grip_y,mount_z)).Length<.001
+add('TorchLeadDrop',jacket(edges),'Continuous sleeve through carriage guide to torch boot')
+assert abs(feed_length+sum(e.Length for e in edges)-lead_length)<.001
+# External ribbed transition over the stock boot. Keep factory terminations.
+boot_end = V(cx+174,grip_y,mount_z)
+boot = Part.makeCone(14,15,24,boot_end-X*24,X)
+for step in (5,10,15,20):
+    boot = boot.cut(Part.makeTorus(14.5,1.3,boot_end-X*step,X))
+add('BootCuff',boot.cut(Part.makeCylinder(11,26,boot_end-25*X,X)),
+    'Reference rubber strain relief, measure the supplied boot')
 for item in d.ServiceBoom.Group+d.TorchLeadRoute.Group:
     assert item.Shape.isValid() and len(item.Shape.Solids)==1,item.Name
     for other in d.Objects:
         if other.TypeId=='Part::Feature' and other!=item and item.Shape.BoundBox.intersect(other.Shape.BoundBox):
             assert item.Shape.common(other.Shape).Volume < 1e-4,(item.Name,other.Name)
-save_detail('Cable_Boom',[d.ServiceBoom,d.TorchLeadRoute])
+save_detail('Cable_Boom',[d.ServiceBoom,d.TorchLeadRoute,d.TorchReference])
+# A separate rigid motion study keeps the flexible route out of the link tree.
+study = App.newDocument('Boom_Articulation')
+def rigid_link(parent,name,centre,relative,objects):
+    link = parent.addObject('App::Part',name) if parent==study else parent.newObject('App::Part',name)
+    link.Placement = App.Placement(relative,R())
+    for part in objects:
+        copy = link.newObject('Part::Feature',part.Name)
+        copy.Shape = part.Shape.translated(-centre)
+    return link
+mount = rigid_link(study,'FixedMast',V(),V(),fixed_link+[d.BoomMast,d.BoomStandOff,d.BoomStandOff001]+d.ServiceBoom.Group[d.ServiceBoom.Group.index(d.FeedRail):d.ServiceBoom.Group.index(d.LeadArm)])
+shoulder = rigid_link(study,'Shoulder',mast,mast,inner_link)
+joint = rigid_link(shoulder,'Elbow',elbow,elbow-mast,outer_link)
+for part in (shoulder,joint):
+    part.addProperty('App::PropertyAngle','Swing','Motion','Angle relative to the illustrated pose')
+    part.Swing = 0
+    part.setExpression('Placement.Rotation.Angle','Swing')
+study.recompute()
+save(study,parts/'Boom_Articulation')
+for key in ('SplitFairlead','LeadSheave','SheaveCheek','ReelPlate','PivotHousing','PivotPad','RaceSpacer','PivotWasher','InnerBoom','OuterBoom',
+            'SheaveBush','SheaveSpacer','EyeSpacer'):
+    piece = d.getObject(key).Shape.copy()
+    if key in ('LeadSheave','SheaveBush','SheaveSpacer','EyeSpacer','SheaveCheek'):
+        piece.rotate(V(),Z,-atan2(normal.y,normal.x)*180/pi)
+    if key in ('InnerBoom','OuterBoom','ReelPlate'):
+        u = first_dir if key=='InnerBoom' else second_dir
+        piece.rotate(V(),Z,-atan2(u.y,u.x)*180/pi)
+    piece.translate(-piece.BoundBox.Center)
+    filename = str(parts/(key+'.stp'))
+    piece.exportStep(filename)
+    restored = Part.read(filename)
+    assert restored.isValid() and abs(restored.Volume-piece.Volume)<.01,key
+
+# One-piece turned shaft, shown in sections in the pivot stack.
+turned = Part.makeCylinder(14,10).fuse(Part.makeCylinder(10,118,Z*10)).removeSplitter()
+for key,piece in [('PivotShaft',turned),('ArmInsert',d.ArmInsert.Shape.copy())]:
+    piece.translate(-piece.BoundBox.Center)
+    filename = str(parts/(key+'.stp'))
+    piece.exportStep(filename)
+    restored = Part.read(filename)
+    assert restored.isValid() and abs(restored.Volume-piece.Volume)<.01
 
 # Lift-out slats span X. The three combs sit on cross tubes suspended
 # from the inside faces of the long frame members.

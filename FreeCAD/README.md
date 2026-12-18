@@ -43,30 +43,114 @@ position (plate centre at 910 mm) puts the centred tip 4 mm below the slat
 tops. Recheck travel limits against the actual work and torch before use.
 No controller settings have been changed.
 
+### Hanger joint
+
+![Hanger and tube contact faces viewed from the end](Bed_Hanger.png)
+
+The proposed welded connection uses six flat plates, three per side at
+Y = −900, 0 and 900. Fit each 60 mm wide face to the inside of the long
+tube with both tops at Z = 832. The upper overlap is 60 × 32. Centre the
+open end of the 40 mm cross tube on the opposite face, flush at Z = 610.
+This leaves 10 mm of plate each side of the tube. Weld specifications and
+load rating remain open, especially at the 2 mm frame wall.
+
 ## Overhead cable and hose boom
 
-[Open the boom and lead route](Parts/Cable_Boom.FCStd). The orange route
-represents the 5,000 mm cable and hose bundle in its 24 mm fabric sleeve.
-The bundle rises beside the cutter through a rear eye, then runs diagonally
-to a suspended roller over the centre of the table. The 40 mm square mast
-stands on the rear-right shelf. Overall height is 2,970 mm.
+[Open the lead assembly](Parts/Cable_Boom.FCStd). The orange Ø24 fabric
+sleeve runs from the cutter socket through the rear guide, over the
+suspended wheel, through the carriage guide and into the handheld torch
+boot. The saved centreline is 5,000 mm, including the final bend. The
+ribbed cuff represents the factory strain relief. No internal hoses,
+electrical connections or modifications to the factory fittings are modelled.
 
-The model uses 4,300 mm from the cutter socket to the Z backplate saddle.
-The remaining 700 mm is an allowance for the connection to the torch and
-Z travel. The torch inlet position is unknown, so this tail is unmodelled.
-At the bottom of the checked Z stroke the moving plate centre is 540 mm
-below the saddle. Confirm the actual tail length including bends and fittings.
+**Right rail interference.** At the saved Z position the last bend projects
+306 mm to the right of the torch axis including the sleeve. It reaches the
+inside rail face at X = +468 mm from table centre. Moving the bend to
+X = +469 mm torch position produced solid overlap. This is a collision
+boundary, not a commanded limit. The truck and hose movement can reduce
+clearance further. Do not assume full-width travel. Resolve the torch
+orientation or restrict travel after checking the actual machine.
+No controller settings have changed.
 
-The roller rises to take up slack. The calculated roller axis height is
-2,615 mm above the floor when the saddle is directly below the roller exit,
-2,062 mm at the rear corners and 1,969 mm at the front corners
-(X ±806, Y ±1,000 mm). This requires about 646 mm of balancer travel.
+![Lead routing and guide details](Torch_Lead.png)
 
-The CAD shows one pose with idealised taut spans and 120 mm centreline
-bend radii. It does not simulate gravity, swinging, friction or pulling force.
-Check headroom, allowable bend radius, sleeve wear, lead retention, balancer
-force and clearance throughout travel. The balancer and supports are concepts.
-Verify mounting details, shelf loads and mast stiffness before fabrication.
+### Two-section boom
+
+Open [Boom_Articulation.FCStd](Parts/Boom_Articulation.FCStd) to move the
+boom. Select **Shoulder**, then change **Data → Motion → Swing**. Expand
+Shoulder and select **Elbow** to adjust the second joint the same way.
+Try +10° at the shoulder and −15° at the elbow. Return both to 0° for
+the saved pose. These angles are offsets from the illustrated position.
+The teal arm carries the elbow. The amber arm carries the spring balancer.
+
+![Three boom positions in plan view](Boom_Positions.png)
+
+The study moves rigid parts only. It leaves the wheel at a fixed payout
+and omits the flexible sleeve. The full machine and lead assembly show
+one pose with the complete route. The two arm spans are 900 and 850,
+giving 1,750 maximum geometric reach from the rear-right mast to the
+reel axis. The boom supports the lead, so its tip need not follow the
+torch position exactly. The elbow can sweep outside the table footprint.
+No mechanical stops or automatic tracking are modelled.
+
+| Part | Qty | Proposed dimensions in mm |
+| --- | ---: | --- |
+| [Inner tube](Parts/InnerBoom.stp) | 1 | 40 × 40 × 2, cope to Ø60 barrel, elbow 900 from mast axis |
+| [Outer tube](Parts/OuterBoom.stp) | 1 | 40 × 40 × 2, cope to Ø60 barrel, reel 850 from elbow axis |
+| Elbow riser | 1 | 40 × 40 × 2, length 48 |
+| [Pivot pad](Parts/PivotPad.stp) | 2 | Ø90 × 10 |
+| [Pivot shaft](Parts/PivotShaft.stp) | 2 | Ø28 × 10 shoulder, Ø20 × 96 journal, M20 × 22 end shown plain |
+| [Rotating housing](Parts/PivotHousing.stp) | 2 | Ø60 × 96, Ø36 through, Ø42 × 12 bearing pockets at both ends |
+| Sealed bearing envelopes | 4 | 20 bore × 42 outside × 12, centres 84 apart |
+| [Inner race spacer](Parts/RaceSpacer.stp) | 2 | Ø28 × 72, Ø20.2 bore |
+| [Retainer washer](Parts/PivotWasher.stp) | 2 | Ø28 × 4, Ø20.4 bore, M20 retaining nut |
+
+The mast spindle points up and the elbow spindle points down. The
+shoulder, journal and threaded end are sections of one turned part.
+Check bearing selection, retaining method, fits, welds, bending loads,
+overhead clearance and the required swing stops before fabrication.
+The CAD files do not establish a load rating.
+
+### Workshop parts
+
+All dimensions are in mm. The STEP links contain individual solids.
+Reel hole locations depend on the purchased unit. Confirm sleeve bend
+limits, fits, axial retention, fastener locking and suspension loads before
+making parts. The dimensions below are nominal, without machining tolerances.
+
+| Part | Qty | Material or stock and operations |
+| --- | ---: | --- |
+| [Split guide half](Parts/SplitFairlead.stp) | 4 | Steel 72 × 24 × 22. Match pairs, bore Ø32 on the split, radius both entrances R5 and polish. Two Ø6.6 through holes on 54 centres for M6 × 55 bolts and nuts per pair. |
+| [Sheave](Parts/LeadSheave.stp) | 1 | Proposed acetal wheel Ø260 × 39, Ø20.2 bore. Centre groove 28 wide with R14 bottom and Ø216 root. Six Ø48 holes on Ø136 pitch circle. |
+| [Fixed sleeve](Parts/SheaveBush.stp) | 1 | Ø20 OD, Ø16.2 ID × 40. The wheel has 1 mm total axial play. |
+| [Lower spacer](Parts/SheaveSpacer.stp) | 2 | Ø26 OD, Ø16.4 ID × 8, one per side of the sleeve. |
+| [Side plate](Parts/SheaveCheek.stp) | 2 | 194 × 40 × 6, R8 corners. Ø16.4 bottom and Ø10.6 top holes on centreline, each 20 from its end. |
+| [Upper spacer](Parts/EyeSpacer.stp) | 2 | Ø18 OD, Ø10.6 ID × 22 around a 12 wide cable eye. |
+| [Reel mounting plate](Parts/ReelPlate.stp) | 1 | 160 × 110 × 10. Four Ø9 holes on 124 × 76 centres about a point 80 from the short end and 55 from the long edge. |
+
+The lower stack uses an M16 × 85 axle bolt and nut. The upper eye uses
+M10 × 80 and a nut. The spacers bear on the fixed sleeve so tightening
+the lower stack leaves the sheave free to turn. Check the actual bearing
+fit and free rotation. The reel, cord, eye and boot are purchased-part
+references. The four M8 × 25 foot bolts use a provisional pattern.
+
+### Mounting layout
+
+- The rear-right mast is 40 × 40 × 2 tube, 2,818 long, with two 160 long
+  32 × 32 × 2 ties to the shelf upright. The reel plate sits under the
+  outer arm. Overall height is 3,306 including the mast pivot retainer.
+- Weld the 706 long 25 × 25 × 2 feed rail to the mast at Z = 1,200.
+  A 20 × 19.5 × 20 solid tab bridges the rail to the fixed rear guide half.
+- Weld a 226 long 20 × 20 × 2 arm to the front of the fixed Z backplate at
+  Z = 1,365 with 52 overlap. A 55 long return of the same tube reaches
+  the fixed guide half. Keep both removable halves accessible. The sleeve
+  slides vertically through the guide as Z moves.
+- The nominal bend radius is 120 at the centreline. With the boom in the saved pose the length calculation
+  samples the four table outline corners and the point under the roller at
+  two Z heights. It predicts axis heights of 1,786 to 2,708, about 922 of
+  payout. This does not check physical access to those points. Verify
+  headroom, spring force, reel stroke, sag, side pull, guide wear and
+  retention under motion. The model shows one static pose.
 
 ## Rear-right plasma cutter shelf
 
@@ -119,8 +203,7 @@ centred across the plate and 48 mm in front of it.
 The reference torch assumes a right-angle head and a 46 mm distance from
 the nozzle axis to the clamp centre. Check the actual angle, available
 straight grip length, trigger clearance, lead routing, liner compression
-and tip height relative to the cutting bed before machining. The model
-does not include the lead from the saddle to the torch or a breakaway.
+and tip height relative to the cutting bed before machining. The main assembly includes the lead to the boot. A breakaway is omitted.
 
 ## X carriage and Z torch slide
 
@@ -131,6 +214,15 @@ expose the four 240 × 16 × 16 mm square tubes. The assembly has four
 horizontal and four vertical rollers, M8 studs with threaded ends, washers,
 hex nuts and bearing spacers. The four horizontal studs also secure the
 Z back plate. The separate carriage file retains the 5 mm space for it.
+
+![Carriage with upper connector hardware](Carriage.png)
+
+The upper connector uses four M6 × 16 socket screws and Ø16 × 1.6
+washers. The upper arm top walls have Ø6.6 holes at ±50 from the carriage
+centre. Fit four [tapped inserts](Parts/ArmInsert.stp), 22 × 11.5 × 11.5,
+inside the upper tubes before installing the axles. Check the tube seam,
+actual inside corner radii and insert fit. The tapped holes are shown at
+nominal thread diameter. No fastener projects into the 3 mm rail gap.
 
 Open [Z_Torch_Slide.FCStd](Parts/Z_Torch_Slide.FCStd) to inspect the
 photo-based layout. Hide **ZTorchPlate** for a view of the four linear
